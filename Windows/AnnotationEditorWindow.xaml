@@ -371,6 +371,17 @@
                                     </StackPanel>
                                 </RadioButton>
 
+                                <RadioButton x:Name="FreehandToolRadio"
+                                             Style="{StaticResource ToolPillStyle}"
+                                             GroupName="Tools"
+                                             Checked="ToolRadio_Checked"
+                                             ToolTip="Dibujo a mano alzada (D)">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Data="M 1,10 C 3,2 6,2 7,7 C 8,12 11,11 13,3" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,5,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="Lápiz" />
+                                    </StackPanel>
+                                </RadioButton>
+
                                 <RadioButton x:Name="ArrowToolRadio"
                                              Style="{StaticResource ToolPillStyle}"
                                              GroupName="Tools"

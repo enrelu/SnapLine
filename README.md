@@ -10,7 +10,7 @@ Gestor ligero de capturas de pantalla para Windows con un **tendedero flotante o
 - **Tendedero orgánico flotante**: tus capturas recientes cuelgan de una cuerda curva trenzada con pinzas de madera y balanceo natural. Acerca el puntero al borde superior de la pantalla para desplegarlo cuando lo necesites.
 - **Arrastrar y soltar**: arrastra cualquier polaroid directamente hacia navegadores, chats, correo o editores de documentos.
 - **Editor de anotaciones en modo oscuro**:
-  - **Recuadro (`R`)**, **Cuadro relleno para ocultar información (`B`)**, **Pixelar / censurar (`P`)**, **Círculo (`C`)**, **Línea recta (`L`)**, **Flecha (`A`)** y **Texto (`T`)**.
+  - **Recuadro (`R`)**, **Cuadro relleno para ocultar información (`B`)**, **Pixelar / censurar (`P`)**, **Círculo (`C`)**, **Línea recta (`L`)**, **Lápiz / dibujo a mano alzada (`D`)**, **Flecha (`A`)** y **Texto (`T`)**.
   - Paleta de 8 colores, selector visual de grosor / tamaño de bloque / fuente, **Zoom** (`Ctrl + Rueda`), **Deshacer (`Ctrl + Z`)**, **Rehacer (`Ctrl + Y`)**, **Copiar (`Ctrl + C`)** y **Guardar (`Ctrl + S`)**.
   - Mantén pulsado `Shift` para trazar líneas/flechas en ángulos de 45°/90° o cuadrados y círculos perfectos.
 - **Menú de ajustes completo**: personaliza la carpeta de guardado, formato (`PNG` o `JPEG`), prefijo de archivo, límite de historial, tiempos de auto-ocultado, curvatura de la cuerda, inclinación de las fotos, atajos globales, valores por defecto del editor e inicio automático con Windows.

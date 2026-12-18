@@ -101,13 +101,17 @@ namespace SnapLine.Models
             {
                 try
                 {
-                    var bmp = new BitmapImage();
-                    bmp.BeginInit();
-                    bmp.CacheOption = BitmapCacheOption.OnLoad;
-                    bmp.UriSource = new Uri(FilePath, UriKind.Absolute);
-                    bmp.EndInit();
-                    bmp.Freeze();
-                    Thumbnail = bmp;
+                    byte[] bytes = File.ReadAllBytes(FilePath);
+                    using (var ms = new MemoryStream(bytes))
+                    {
+                        var bmp = new BitmapImage();
+                        bmp.BeginInit();
+                        bmp.CacheOption = BitmapCacheOption.OnLoad;
+                        bmp.StreamSource = ms;
+                        bmp.EndInit();
+                        bmp.Freeze();
+                        Thumbnail = bmp;
+                    }
                 }
                 catch
                 {

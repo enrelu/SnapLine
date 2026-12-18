@@ -30,6 +30,8 @@ namespace SnapLine.Windows
         private bool _isDrawing = false;
         private Point _startPoint;
         private UIElement _previewElement = null;
+        private Polyline _activeFreehand = null;
+        private Point _lastFreehandPoint;
 
         private readonly Stack<UIElement> _drawnElements = new Stack<UIElement>();
         private readonly Stack<UIElement> _redoElements = new Stack<UIElement>();
@@ -179,6 +181,8 @@ namespace SnapLine.Windows
                 ToolHintLabel.Text = "Arrastra para dibujar un círculo o elipse (Shift = círculo perfecto)";
             else if (LineToolRadio.IsChecked == true)
                 ToolHintLabel.Text = "Arrastra para trazar una línea recta (Shift = ángulos de 45°/90°)";
+            else if (FreehandToolRadio.IsChecked == true)
+                ToolHintLabel.Text = "Arrastra libremente para dibujar a mano alzada";
             else if (ArrowToolRadio.IsChecked == true)
                 ToolHintLabel.Text = "Arrastra para dibujar una flecha (Shift = ángulos de 45°/90°)";
             else if (TextToolRadio.IsChecked == true)
@@ -341,26 +345,41 @@ namespace SnapLine.Windows
         {
             if (File.Exists(_item.FilePath))
             {
-                var bmp = new BitmapImage();
-                bmp.BeginInit();
-                bmp.CacheOption = BitmapCacheOption.OnLoad;
-                bmp.UriSource = new Uri(_item.FilePath, UriKind.Absolute);
-                bmp.EndInit();
-                bmp.Freeze();
+                byte[] bytes = File.ReadAllBytes(_item.FilePath);
+                using (var ms = new MemoryStream(bytes))
+                {
+                    var bmp = new BitmapImage();
+                    bmp.BeginInit();
+                    bmp.CacheOption = BitmapCacheOption.OnLoad;
+                    bmp.StreamSource = ms;
+                    bmp.EndInit();
+                    bmp.Freeze();
 
-                ScreenshotImage.Source = bmp;
-                DrawingCanvas.Width = bmp.PixelWidth;
-                DrawingCanvas.Height = bmp.PixelHeight;
+                    ScreenshotImage.Source = bmp;
+                    DrawingCanvas.Width = bmp.PixelWidth;
+                    DrawingCanvas.Height = bmp.PixelHeight;
 
-                FileNameBadge.Text = Path.GetFileName(_item.FilePath);
-                DimensionsLabel.Text = string.Format("{0} × {1} px", bmp.PixelWidth, bmp.PixelHeight);
-                UpdateToolHint();
+                    FileNameBadge.Text = Path.GetFileName(_item.FilePath);
+                    DimensionsLabel.Text = string.Format("{0} × {1} px", bmp.PixelWidth, bmp.PixelHeight);
+                    UpdateToolHint();
+                }
             }
         }
 
         private void DrawingCanvas_MouseDown(object sender, MouseButtonEventArgs e)
         {
             if (e.LeftButton != MouseButtonState.Pressed) return;
+
+            // Si el usuario hace clic dentro del cuadro de texto activo, no confirmarlo ni cerrarlo
+            if (_activeTextBox != null)
+            {
+                DependencyObject source = e.OriginalSource as DependencyObject;
+                while (source != null)
+                {
+                    if (source == _activeTextBox) return;
+                    source = VisualTreeHelper.GetParent(source);
+                }
+            }
 
             CommitActiveText();
 
@@ -369,11 +388,28 @@ namespace SnapLine.Windows
             if (TextToolRadio.IsChecked == true)
             {
                 StartTextInput(_startPoint);
+                e.Handled = true;
                 return;
             }
 
             _isDrawing = true;
             DrawingCanvas.CaptureMouse();
+
+            if (FreehandToolRadio.IsChecked == true)
+            {
+                _activeFreehand = new Polyline
+                {
+                    Stroke = _selectedBrush,
+                    StrokeThickness = _selectedThickness,
+                    StrokeStartLineCap = PenLineCap.Round,
+                    StrokeEndLineCap = PenLineCap.Round,
+                    StrokeLineJoin = PenLineJoin.Round
+                };
+                _activeFreehand.Points.Add(_startPoint);
+                _activeFreehand.Points.Add(new Point(_startPoint.X + 0.1, _startPoint.Y + 0.1));
+                _lastFreehandPoint = _startPoint;
+                DrawingCanvas.Children.Add(_activeFreehand);
+            }
         }
 
         private void DrawingCanvas_MouseMove(object sender, MouseEventArgs e)
@@ -381,6 +417,17 @@ namespace SnapLine.Windows
             if (!_isDrawing) return;
 
             Point currentPoint = e.GetPosition(DrawingCanvas);
+
+            if (FreehandToolRadio.IsChecked == true && _activeFreehand != null)
+            {
+                if ((currentPoint - _lastFreehandPoint).Length >= 1.5)
+                {
+                    _activeFreehand.Points.Add(currentPoint);
+                    _lastFreehandPoint = currentPoint;
+                }
+                return;
+            }
+
             bool shiftHeld = (Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift;
 
             if (_previewElement != null)
@@ -431,6 +478,13 @@ namespace SnapLine.Windows
 
             _isDrawing = false;
             DrawingCanvas.ReleaseMouseCapture();
+
+            if (FreehandToolRadio.IsChecked == true && _activeFreehand != null)
+            {
+                PushDrawnElement(_activeFreehand);
+                _activeFreehand = null;
+                return;
+            }
 
             if (PixelateToolRadio.IsChecked == true)
             {
@@ -700,24 +754,30 @@ namespace SnapLine.Windows
 
         private void StartTextInput(Point pos)
         {
-            _activeTextBox = new TextBox
+            double maxX = Math.Max(0, DrawingCanvas.Width - 110);
+            double maxY = Math.Max(0, DrawingCanvas.Height - 40);
+            double clampedX = Math.Max(0, Math.Min(pos.X, maxX));
+            double clampedY = Math.Max(0, Math.Min(pos.Y, maxY));
+
+            TextBox tb = new TextBox
             {
                 Foreground = _selectedBrush,
-                CaretBrush = Brushes.White,
-                Background = new SolidColorBrush(Color.FromArgb(200, 15, 23, 42)),
+                CaretBrush = _selectedBrush,
+                Background = Brushes.Transparent,
                 BorderBrush = _selectedBrush,
-                BorderThickness = new Thickness(1.5),
+                BorderThickness = new Thickness(1),
                 FontSize = _selectedFontSize,
                 FontWeight = FontWeights.Bold,
-                Padding = new Thickness(6, 3, 6, 3),
-                MinWidth = 90,
+                Padding = new Thickness(2, 0, 2, 0),
+                MinWidth = 100,
                 AcceptsReturn = true
             };
 
-            Canvas.SetLeft(_activeTextBox, pos.X);
-            Canvas.SetTop(_activeTextBox, pos.Y);
+            Panel.SetZIndex(tb, 100);
+            Canvas.SetLeft(tb, clampedX);
+            Canvas.SetTop(tb, clampedY);
 
-            _activeTextBox.KeyDown += (s, e) =>
+            tb.PreviewKeyDown += (s, e) =>
             {
                 if (e.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Shift) == 0)
                 {
@@ -731,10 +791,19 @@ namespace SnapLine.Windows
                 }
             };
 
-            _activeTextBox.LostFocus += (s, e) => CommitActiveText();
+            _activeTextBox = tb;
+            DrawingCanvas.Children.Add(tb);
 
-            DrawingCanvas.Children.Add(_activeTextBox);
-            _activeTextBox.Focus();
+            // Enfocar tras completar el evento MouseDown para evitar que ScrollViewer robe el foco
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, new Action(() =>
+            {
+                if (_activeTextBox == tb)
+                {
+                    tb.Focus();
+                    Keyboard.Focus(tb);
+                    tb.LostKeyboardFocus += (s, e) => CommitActiveText();
+                }
+            }));
         }
 
         private void CommitActiveText()
@@ -751,25 +820,21 @@ namespace SnapLine.Windows
 
                 if (!string.IsNullOrEmpty(text))
                 {
-                    Border textContainer = new Border
+                    TextBlock textBlock = new TextBlock
                     {
-                        Background = new SolidColorBrush(Color.FromArgb(165, 11, 15, 23)),
-                        CornerRadius = new CornerRadius(4),
-                        Padding = new Thickness(6, 3, 6, 3),
-                        Child = new TextBlock
-                        {
-                            Text = text,
-                            Foreground = _selectedBrush,
-                            FontSize = fontSize,
-                            FontWeight = FontWeights.Bold
-                        }
+                        Text = text,
+                        Foreground = _selectedBrush,
+                        Background = Brushes.Transparent,
+                        FontSize = fontSize,
+                        FontWeight = FontWeights.Bold,
+                        Padding = new Thickness(2, 0, 2, 0)
                     };
 
-                    Canvas.SetLeft(textContainer, x);
-                    Canvas.SetTop(textContainer, y);
+                    Canvas.SetLeft(textBlock, x);
+                    Canvas.SetTop(textBlock, y);
 
-                    DrawingCanvas.Children.Add(textContainer);
-                    PushDrawnElement(textContainer);
+                    DrawingCanvas.Children.Add(textBlock);
+                    PushDrawnElement(textBlock);
                 }
             }
         }
@@ -829,6 +894,7 @@ namespace SnapLine.Windows
         private RenderTargetBitmap RenderCanvasAtNativeScale()
         {
             CommitActiveText();
+            DrawingCanvas.UpdateLayout();
 
             int width = (int)DrawingCanvas.Width;
             int height = (int)DrawingCanvas.Height;
@@ -836,8 +902,15 @@ namespace SnapLine.Windows
             DrawingVisual dv = new DrawingVisual();
             using (DrawingContext dc = dv.RenderOpen())
             {
-                VisualBrush vb = new VisualBrush(DrawingCanvas);
-                dc.DrawRectangle(vb, null, new Rect(new Point(0, 0), new Size(width, height)));
+                VisualBrush vb = new VisualBrush(DrawingCanvas)
+                {
+                    Viewbox = new Rect(0, 0, width, height),
+                    ViewboxUnits = BrushMappingMode.Absolute,
+                    Stretch = Stretch.None,
+                    AlignmentX = AlignmentX.Left,
+                    AlignmentY = AlignmentY.Top
+                };
+                dc.DrawRectangle(vb, null, new Rect(0, 0, width, height));
             }
 
             RenderTargetBitmap renderBmp = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
@@ -985,7 +1058,7 @@ namespace SnapLine.Windows
 
         private void Window_KeyDown(object sender, KeyEventArgs e)
         {
-            if (_activeTextBox != null && _activeTextBox.IsFocused)
+            if (_activeTextBox != null && _activeTextBox.IsKeyboardFocusWithin)
             {
                 return;
             }
@@ -1023,6 +1096,7 @@ namespace SnapLine.Windows
                 else if (e.Key == Key.P) PixelateToolRadio.IsChecked = true;
                 else if (e.Key == Key.C) CircleToolRadio.IsChecked = true;
                 else if (e.Key == Key.L) LineToolRadio.IsChecked = true;
+                else if (e.Key == Key.D) FreehandToolRadio.IsChecked = true;
                 else if (e.Key == Key.A) ArrowToolRadio.IsChecked = true;
                 else if (e.Key == Key.T) TextToolRadio.IsChecked = true;
             }
