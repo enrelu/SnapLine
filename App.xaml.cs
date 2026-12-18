@@ -15,17 +15,34 @@ namespace SnapLine
     public partial class App : Application
     {
         private Mutex _mutex;
+        private SettingsService _settingsService;
         private StorageService _storageService;
         private ClotheslineWindow _clotheslineWindow;
+        private SettingsWindow _settingsWindow;
         private HotKeyManager _hotKeyManager;
         private NotifyIcon _notifyIcon;
         private bool _isSnipping = false;
         private System.Windows.Threading.DispatcherTimer _topEdgeDetectorTimer;
         private DateTime? _topEdgeHoverStart = null;
 
+        public SettingsService SettingsService
+        {
+            get { return _settingsService; }
+        }
+
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
+
+            DispatcherUnhandledException += (s, args) =>
+            {
+                MessageBox.Show(
+                    "Se produjo un error inesperado:\n\n" + args.Exception.Message,
+                    "SnapLine - Error",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+                args.Handled = true;
+            };
 
             // Prevenir multiples instancias
             const string mutexName = "SnapLine_App_SingleInstance_Mutex";
@@ -38,10 +55,11 @@ namespace SnapLine
                 return;
             }
 
-            _storageService = new StorageService();
+            _settingsService = new SettingsService();
+            _storageService = new StorageService(_settingsService);
 
             // La ventana de la cuerda se crea pero permanece OCULTA al inicio
-            _clotheslineWindow = new ClotheslineWindow(_storageService);
+            _clotheslineWindow = new ClotheslineWindow(_storageService, _settingsService);
 
             SetupTrayIcon();
             SetupHotKeys();
@@ -50,7 +68,7 @@ namespace SnapLine
 
         private void SetupHotKeys()
         {
-            _hotKeyManager = new HotKeyManager();
+            _hotKeyManager = new HotKeyManager(_settingsService);
             _hotKeyManager.HotKeyPressed += OnGlobalHotKeyPressed;
             _hotKeyManager.Start();
         }
@@ -58,9 +76,15 @@ namespace SnapLine
         private void SetupTopEdgeHoverDetection()
         {
             _topEdgeDetectorTimer = new System.Windows.Threading.DispatcherTimer();
-            _topEdgeDetectorTimer.Interval = TimeSpan.FromMilliseconds(100);
+            _topEdgeDetectorTimer.Interval = TimeSpan.FromMilliseconds(80);
             _topEdgeDetectorTimer.Tick += (s, e) =>
             {
+                if (!_settingsService.Current.EnableTopEdgeHover)
+                {
+                    _topEdgeHoverStart = null;
+                    return;
+                }
+
                 // Posicion absoluta del cursor del raton en pantalla
                 System.Drawing.Point cursor = System.Windows.Forms.Cursor.Position;
 
@@ -71,9 +95,9 @@ namespace SnapLine
                     {
                         _topEdgeHoverStart = DateTime.Now;
                     }
-                    else if ((DateTime.Now - _topEdgeHoverStart.Value).TotalMilliseconds >= 1000)
+                    else if ((DateTime.Now - _topEdgeHoverStart.Value).TotalMilliseconds >= _settingsService.Current.TopEdgeHoverDelayMs)
                     {
-                        _topEdgeHoverStart = null; // Reiniciar para no disparar en bucle
+                        _topEdgeHoverStart = null;
 
                         if (_clotheslineWindow != null && _clotheslineWindow.Visibility != Visibility.Visible)
                         {
@@ -101,10 +125,29 @@ namespace SnapLine
             menu.Items.Add("🧺 Ver tendedero de fotos", null, (s, e) => _clotheslineWindow.ShowAndSlideIn());
             menu.Items.Add("📁 Abrir carpeta de capturas", null, (s, e) => OpenCapturesFolder());
             menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add("⚙ Ajustes...", null, (s, e) => OpenSettings());
+            menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("❌ Salir de SnapLine", null, (s, e) => ExitApplication());
 
             _notifyIcon.ContextMenuStrip = menu;
             _notifyIcon.DoubleClick += (s, e) => _clotheslineWindow.ShowAndSlideIn();
+        }
+
+        public void OpenSettings()
+        {
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (_settingsWindow != null && _settingsWindow.IsLoaded)
+                {
+                    _settingsWindow.Activate();
+                    return;
+                }
+
+                _settingsWindow = new SettingsWindow(_settingsService, _storageService);
+                _settingsWindow.Closed += (s, e) => { _settingsWindow = null; };
+                _settingsWindow.Show();
+                _settingsWindow.Activate();
+            }));
         }
 
         private Icon GenerateAppIcon()
@@ -153,12 +196,15 @@ namespace SnapLine
                 // Abrir el selector de area con la pantalla congelada
                 SnipperOverlayWindow snipper = new SnipperOverlayWindow(screenBmp, _storageService, (filePath) =>
                 {
-                    // Al completar el recorte, se agrega a la cuerda y se despliega la cuerda
                     if (!string.IsNullOrEmpty(filePath))
                     {
                         _storageService.AddCapture(filePath);
                     }
-                    _clotheslineWindow.ShowAndSlideIn();
+
+                    if (string.IsNullOrEmpty(filePath) || _settingsService.Current.ShowClotheslineOnCapture)
+                    {
+                        _clotheslineWindow.ShowAndSlideIn();
+                    }
                 });
 
                 snipper.Closed += (s, e) =>
@@ -181,6 +227,7 @@ namespace SnapLine
         {
             try
             {
+                _storageService.EnsureDirectoriesExist();
                 if (Directory.Exists(_storageService.CapturesDirectory))
                 {
                     Process.Start("explorer.exe", _storageService.CapturesDirectory);

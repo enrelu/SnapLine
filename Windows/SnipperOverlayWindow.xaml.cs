@@ -150,7 +150,30 @@ namespace SnapLine.Windows
                 string filePath = _storageService.GenerateNewCaptureFilePath();
                 Rectangle cropRect = new Rectangle(cropX, cropY, cropW, cropH);
 
-                CaptureService.SaveCroppedRegion(_fullScreenBitmap, cropRect, filePath);
+                var settings = _storageService.SettingsService.Current;
+                CaptureService.SaveCroppedRegion(
+                    _fullScreenBitmap,
+                    cropRect,
+                    filePath,
+                    settings.ImageFormat,
+                    settings.JpegQuality);
+
+                if (settings.AutoCopyOnCapture && System.IO.File.Exists(filePath))
+                {
+                    try
+                    {
+                        var bmp = new BitmapImage();
+                        bmp.BeginInit();
+                        bmp.CacheOption = BitmapCacheOption.OnLoad;
+                        bmp.UriSource = new Uri(filePath, UriKind.Absolute);
+                        bmp.EndInit();
+                        bmp.Freeze();
+                        System.Windows.Clipboard.SetImage(bmp);
+                    }
+                    catch
+                    {
+                    }
+                }
 
                 Close();
                 if (_onCaptured != null)

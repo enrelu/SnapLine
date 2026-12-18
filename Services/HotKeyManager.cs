@@ -32,11 +32,17 @@ namespace SnapLine.Services
         private const int VK_SNAPSHOT = 0x2C; // PrintScreen (Impr Pant)
         private const int VK_S = 0x53;        // Tecla 'S'
 
+        private readonly SettingsService _settingsService;
         private LowLevelKeyboardProc _proc;
         private IntPtr _hookId = IntPtr.Zero;
         private long _lastSnapshotTick = 0;
 
         public event Action HotKeyPressed;
+
+        public HotKeyManager(SettingsService settingsService)
+        {
+            _settingsService = settingsService;
+        }
 
         public void Start()
         {
@@ -57,13 +63,10 @@ namespace SnapLine.Services
                 int vkCode = Marshal.ReadInt32(lParam);
 
                 bool isKeyDown = (wParam == (IntPtr)WM_KEYDOWN || wParam == (IntPtr)WM_SYSKEYDOWN);
-                bool isKeyUp = (wParam == (IntPtr)WM_KEYUP || wParam == (IntPtr)WM_SYSKEYUP);
 
-                // 1. Interceptar PrintScreen tanto en WM_KEYUP como en WM_KEYDOWN
-                if (vkCode == VK_SNAPSHOT)
+                // 1. Interceptar PrintScreen si esta habilitado en ajustes
+                if (vkCode == VK_SNAPSHOT && _settingsService.Current.InterceptPrintScreen)
                 {
-                    // En Windows, VK_SNAPSHOT envia tipicamente solo WM_KEYUP (o a veces ambos).
-                    // Disparamos con debounce para responder de inmediato sin duplicar.
                     long now = Environment.TickCount;
                     if (now - _lastSnapshotTick > 350)
                     {
@@ -74,12 +77,11 @@ namespace SnapLine.Services
                             ThreadPool.QueueUserWorkItem(delegate { handler(); });
                         }
                     }
-                    // Consumir el evento para que Windows no abra la herramienta de recortes
                     return (IntPtr)1;
                 }
 
-                // 2. Interceptar Ctrl + Shift + S
-                if (vkCode == VK_S && isKeyDown)
+                // 2. Interceptar Ctrl + Shift + S si esta habilitado en ajustes
+                if (vkCode == VK_S && isKeyDown && _settingsService.Current.EnableCtrlShiftS)
                 {
                     bool ctrl = (Control.ModifierKeys & Keys.Control) == Keys.Control;
                     bool shift = (Control.ModifierKeys & Keys.Shift) == Keys.Shift;

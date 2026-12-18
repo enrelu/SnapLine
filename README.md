@@ -1,43 +1,53 @@
 # SnapLine
 
-A lightweight Windows screenshot manager with a floating clothesline for recent captures. Snip a region, annotate it, then copy or drag the result into another application.
+Gestor ligero de capturas de pantalla para Windows con un **tendedero flotante orgánico** para tus capturas recientes. Recorta un área, edítala o censura información sensible y cópiala o arrástrala directamente a cualquier aplicación.
 
-## Features
+![Tendedero flotante de SnapLine](docs/screenshots/clothesline.png)
 
-- Capture a screen region with `Print Screen` or `Ctrl+Shift+S`.
-- Browse the last 20 captures in a floating, auto-hiding dock. Move the pointer to the top edge of the screen to show it.
-- Annotate captures with rectangles, ellipses, arrows and text; choose colors and stroke widths, and undo edits.
-- Copy an image to the clipboard or drag a capture into another application.
-- Open the captures folder or exit from the system tray.
+## Características
 
-Captures are saved under `%APPDATA%\SnapLine\Capturas`. Removing a card from the dock does not necessarily delete its file.
+- **Captura rápida de pantalla**: pulsa `Impr Pant` o `Ctrl + Shift + S` para seleccionar un área (o `Esc` para cancelar).
+- **Tendedero orgánico flotante**: tus capturas recientes cuelgan de una cuerda curva trenzada con pinzas de madera y balanceo natural. Acerca el puntero al borde superior de la pantalla para desplegarlo cuando lo necesites.
+- **Arrastrar y soltar**: arrastra cualquier polaroid directamente hacia navegadores, chats, correo o editores de documentos.
+- **Editor de anotaciones en modo oscuro**:
+  - **Recuadro (`R`)**, **Cuadro relleno para ocultar información (`B`)**, **Pixelar / censurar (`P`)**, **Círculo (`C`)**, **Línea recta (`L`)**, **Flecha (`A`)** y **Texto (`T`)**.
+  - Paleta de 8 colores, selector visual de grosor / tamaño de bloque / fuente, **Zoom** (`Ctrl + Rueda`), **Deshacer (`Ctrl + Z`)**, **Rehacer (`Ctrl + Y`)**, **Copiar (`Ctrl + C`)** y **Guardar (`Ctrl + S`)**.
+  - Mantén pulsado `Shift` para trazar líneas/flechas en ángulos de 45°/90° o cuadrados y círculos perfectos.
+- **Menú de ajustes completo**: personaliza la carpeta de guardado, formato (`PNG` o `JPEG`), prefijo de archivo, límite de historial, tiempos de auto-ocultado, curvatura de la cuerda, inclinación de las fotos, atajos globales, valores por defecto del editor e inicio automático con Windows.
 
-## Download and use
+### Capturas de la aplicación
 
-1. Download the executable from [Releases](https://github.com/enrelu/SnapLine/releases/latest).
-2. Run `SnapLine.exe` on Windows 10 or 11 with .NET Framework 4.8 installed.
-3. Press `Print Screen` or `Ctrl+Shift+S` and select an area. Press `Esc` to cancel.
-4. Click a capture in the dock to edit it, or drag it into another application.
+![Editor de anotaciones de SnapLine](docs/screenshots/editor.png)
 
-The tray menu provides access to the capture folder, the dock and the exit command. The application interface currently uses Spanish labels.
+![Ventana de ajustes de SnapLine](docs/screenshots/settings.png)
 
-## Build from source
+## Descarga y uso
 
-On Windows, run:
+1. Descarga el ejecutable o el archivo `.zip` desde la sección de [Releases](https://github.com/enrelu/SnapLine/releases/latest).
+2. Ejecuta `SnapLine.exe` en Windows 10 o Windows 11 (requiere .NET Framework 4.8, incluido en Windows).
+3. Pulsa `Impr Pant` o `Ctrl + Shift + S` y arrastra para seleccionar la región a capturar.
+4. Haz clic sobre una captura en el tendedero para abrir el editor, o arrástrala directamente a otra aplicación.
+5. Desde el icono de la bandeja del sistema puedes realizar una nueva captura, desplegar el tendedero, abrir la carpeta de capturas, acceder a **Ajustes** o salir de la aplicación.
+
+Por defecto, las capturas se guardan en `%APPDATA%\SnapLine\Capturas` (configurable desde **Ajustes → Almacenamiento**). Descolgar una foto del tendedero no elimina el archivo del disco.
+
+## Compilar desde el código fuente
+
+En Windows, ejecuta:
 
 ```cmd
 build.bat
 ```
 
-The script uses Windows MSBuild. The output is `bin\Release\SnapLine.exe`.
+El script utiliza MSBuild de Windows y genera el ejecutable en `bin\Release\SnapLine.exe`.
 
-## Project structure
+## Estructura del proyecto
 
-- `Models/` — capture data.
-- `Services/` — screen capture, hotkeys and storage.
-- `Windows/` — snipping overlay, floating dock and annotation editor.
-- `App.xaml.cs` — application and tray behavior.
+- `Models/` — modelos de captura (`CaptureItem`) y configuración (`AppSettings`).
+- `Services/` — captura de pantalla (`CaptureService`), atajos globales (`HotKeyManager`), almacenamiento (`StorageService`) y ajustes (`SettingsService`).
+- `Windows/` — selector de recorte (`SnipperOverlayWindow`), tendedero flotante (`ClotheslineWindow`), editor de anotaciones (`AnnotationEditorWindow`) y ventana de ajustes (`SettingsWindow`).
+- `App.xaml` / `App.xaml.cs` — ciclo de vida, estilos oscuros compartidos e icono de la bandeja del sistema.
 
-## License
+## Licencia
 
 [MIT](LICENSE).

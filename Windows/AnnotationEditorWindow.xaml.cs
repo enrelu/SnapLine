@@ -18,38 +18,79 @@ namespace SnapLine.Windows
     {
         private readonly CaptureItem _item;
         private readonly StorageService _storageService;
+        private readonly SettingsService _settingsService;
 
-        private Brush _selectedBrush = new SolidColorBrush(Color.FromRgb(0xEF, 0x44, 0x44)); // Rojo por defecto
-        private double _selectedThickness = 2.0;
+        private Brush _selectedBrush;
+        private string _selectedColorHex;
+        private double _selectedThickness = 3.0;
+        private double _selectedFontSize = 18.0;
+        private int _selectedPixelateBlockSize = 12;
+        private double _currentZoom = 1.0;
 
         private bool _isDrawing = false;
         private Point _startPoint;
         private UIElement _previewElement = null;
 
         private readonly Stack<UIElement> _drawnElements = new Stack<UIElement>();
+        private readonly Stack<UIElement> _redoElements = new Stack<UIElement>();
         private TextBox _activeTextBox = null;
+        private System.Windows.Threading.DispatcherTimer _toastTimer;
 
-        public AnnotationEditorWindow(CaptureItem item, StorageService storageService)
+        private readonly double[] _thicknessPresets = new[] { 2.0, 3.0, 5.0, 8.0, 12.0 };
+        private readonly int[] _pixelatePresets = new[] { 6, 10, 14, 18, 24 };
+        private readonly double[] _fontSizePresets = new[] { 14.0, 18.0, 24.0, 30.0, 38.0 };
+
+        public AnnotationEditorWindow(CaptureItem item, StorageService storageService, SettingsService settingsService)
         {
             InitializeComponent();
 
             _item = item;
             _storageService = storageService;
+            _settingsService = settingsService;
 
+            ApplyDefaultSettings();
             InitializeColorPalette();
+            RebuildSizeSelectorForActiveTool();
             LoadImage();
+            UpdateUndoRedoButtons();
+        }
+
+        private void ApplyDefaultSettings()
+        {
+            var s = _settingsService.Current;
+            _selectedThickness = s.DefaultStrokeThickness;
+            _selectedFontSize = s.DefaultFontSize;
+            _selectedPixelateBlockSize = s.DefaultPixelateBlockSize;
+            _selectedColorHex = s.DefaultColorHex;
+
+            try
+            {
+                var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(_selectedColorHex));
+                brush.Freeze();
+                _selectedBrush = brush;
+            }
+            catch
+            {
+                _selectedColorHex = "#EF4444";
+                _selectedBrush = new SolidColorBrush(Color.FromRgb(0xEF, 0x44, 0x44));
+                _selectedBrush.Freeze();
+            }
         }
 
         private void InitializeColorPalette()
         {
+            ColorPalettePanel.Children.Clear();
+
             var colors = new[]
             {
                 new { Name = "Rojo", Hex = "#EF4444" },
-                new { Name = "Verde", Hex = "#10B981" },
+                new { Name = "Naranja", Hex = "#F97316" },
+                new { Name = "Ámbar", Hex = "#F59E0B" },
+                new { Name = "Esmeralda", Hex = "#10B981" },
                 new { Name = "Azul", Hex = "#3B82F6" },
-                new { Name = "Amarillo", Hex = "#F59E0B" },
+                new { Name = "Púrpura", Hex = "#A855F7" },
                 new { Name = "Blanco", Hex = "#FFFFFF" },
-                new { Name = "Negro", Hex = "#111827" }
+                new { Name = "Negro", Hex = "#0F172A" }
             };
 
             foreach (var col in colors)
@@ -59,22 +100,27 @@ namespace SnapLine.Windows
 
                 Border border = new Border
                 {
-                    Width = 24,
-                    Height = 24,
-                    CornerRadius = new CornerRadius(12),
+                    Width = 22,
+                    Height = 22,
+                    CornerRadius = new CornerRadius(11),
                     Background = brush,
-                    BorderBrush = Brushes.SlateGray,
+                    BorderBrush = new SolidColorBrush(Color.FromRgb(0x47, 0x55, 0x69)),
                     BorderThickness = new Thickness(1.5),
-                    Margin = new Thickness(3, 0, 3, 0),
-                    Cursor = System.Windows.Input.Cursors.Hand,
+                    Margin = new Thickness(2.5, 0, 2.5, 0),
+                    Cursor = Cursors.Hand,
                     ToolTip = col.Name,
-                    Tag = brush
+                    Tag = col.Hex
                 };
 
                 border.MouseLeftButtonDown += (s, e) =>
                 {
-                    _selectedBrush = (Brush)(s as Border).Tag;
-                    UpdatePaletteSelection();
+                    Border clicked = s as Border;
+                    if (clicked != null)
+                    {
+                        _selectedColorHex = clicked.Tag as string;
+                        _selectedBrush = clicked.Background;
+                        UpdatePaletteSelection();
+                    }
                 };
 
                 ColorPalettePanel.Children.Add(border);
@@ -90,18 +136,205 @@ namespace SnapLine.Windows
                 Border b = child as Border;
                 if (b != null)
                 {
-                    if (b.Tag == _selectedBrush)
+                    string hex = b.Tag as string;
+                    bool isSelected = hex != null && hex.Equals(_selectedColorHex, StringComparison.OrdinalIgnoreCase);
+                    if (isSelected)
                     {
                         b.BorderBrush = Brushes.White;
-                        b.BorderThickness = new Thickness(3);
+                        b.BorderThickness = new Thickness(2.5);
+                        b.Width = 24;
+                        b.Height = 24;
+                        b.CornerRadius = new CornerRadius(12);
                     }
                     else
                     {
-                        b.BorderBrush = Brushes.SlateGray;
+                        b.BorderBrush = new SolidColorBrush(Color.FromRgb(0x47, 0x55, 0x69));
                         b.BorderThickness = new Thickness(1.5);
+                        b.Width = 21;
+                        b.Height = 21;
+                        b.CornerRadius = new CornerRadius(10.5);
                     }
                 }
             }
+        }
+
+        private void ToolRadio_Checked(object sender, RoutedEventArgs e)
+        {
+            if (SizeButtonsPanel == null) return;
+            RebuildSizeSelectorForActiveTool();
+            UpdateToolHint();
+        }
+
+        private void UpdateToolHint()
+        {
+            if (ToolHintLabel == null) return;
+
+            if (RectToolRadio.IsChecked == true)
+                ToolHintLabel.Text = "Arrastra para dibujar un recuadro hueco";
+            else if (FilledRectToolRadio.IsChecked == true)
+                ToolHintLabel.Text = "Arrastra para cubrir información con un bloque sólido del color activo";
+            else if (PixelateToolRadio.IsChecked == true)
+                ToolHintLabel.Text = "Arrastra sobre la zona que deseas pixelar o censurar";
+            else if (CircleToolRadio.IsChecked == true)
+                ToolHintLabel.Text = "Arrastra para dibujar un círculo o elipse (Shift = círculo perfecto)";
+            else if (LineToolRadio.IsChecked == true)
+                ToolHintLabel.Text = "Arrastra para trazar una línea recta (Shift = ángulos de 45°/90°)";
+            else if (ArrowToolRadio.IsChecked == true)
+                ToolHintLabel.Text = "Arrastra para dibujar una flecha (Shift = ángulos de 45°/90°)";
+            else if (TextToolRadio.IsChecked == true)
+                ToolHintLabel.Text = "Haz clic en el lienzo para escribir texto (Enter para confirmar)";
+        }
+
+        /// <summary>
+        /// Construye el selector visual oscuro de tamaño (grosor de trazo, bloque de pixelado o fuente).
+        /// </summary>
+        private void RebuildSizeSelectorForActiveTool()
+        {
+            if (SizeButtonsPanel == null) return;
+
+            SizeButtonsPanel.Children.Clear();
+            Style dotStyle = (Style)FindResource("SizeDotButtonStyle");
+
+            bool isPixelate = PixelateToolRadio != null && PixelateToolRadio.IsChecked == true;
+            bool isText = TextToolRadio != null && TextToolRadio.IsChecked == true;
+            bool isFilledRect = FilledRectToolRadio != null && FilledRectToolRadio.IsChecked == true;
+
+            ColorGroupBorder.Opacity = isPixelate ? 0.35 : 1.0;
+            ColorGroupBorder.IsHitTestVisible = !isPixelate;
+
+            if (isFilledRect)
+            {
+                SizeGroupBorder.Visibility = Visibility.Collapsed;
+                return;
+            }
+            SizeGroupBorder.Visibility = Visibility.Visible;
+
+            if (isPixelate)
+            {
+                SizeSelectorLabel.Text = "Bloque";
+                int closestIdx = FindClosestIndex(_pixelatePresets, _selectedPixelateBlockSize);
+                for (int i = 0; i < _pixelatePresets.Length; i++)
+                {
+                    int blockSize = _pixelatePresets[i];
+                    double squareSize = 6 + (i * 2.2);
+
+                    RadioButton rb = new RadioButton
+                    {
+                        Style = dotStyle,
+                        GroupName = "SizePresets",
+                        IsChecked = (i == closestIdx),
+                        ToolTip = string.Format("Bloque de {0} × {0} px", blockSize),
+                        Content = new Rectangle
+                        {
+                            Width = squareSize,
+                            Height = squareSize,
+                            Fill = new SolidColorBrush(Color.FromRgb(0x93, 0xC5, 0xFD)),
+                            RadiusX = 1.5,
+                            RadiusY = 1.5
+                        }
+                    };
+                    rb.Checked += (s, e) =>
+                    {
+                        _selectedPixelateBlockSize = blockSize;
+                        SizeValueBadge.Text = string.Format("{0} px", blockSize);
+                    };
+                    SizeButtonsPanel.Children.Add(rb);
+                }
+                SizeValueBadge.Text = string.Format("{0} px", _selectedPixelateBlockSize);
+            }
+            else if (isText)
+            {
+                SizeSelectorLabel.Text = "Fuente";
+                int closestIdx = FindClosestIndex(_fontSizePresets, _selectedFontSize);
+                string[] labels = new[] { "XS", "S", "M", "L", "XL" };
+                for (int i = 0; i < _fontSizePresets.Length; i++)
+                {
+                    double fontSize = _fontSizePresets[i];
+                    RadioButton rb = new RadioButton
+                    {
+                        Style = dotStyle,
+                        GroupName = "SizePresets",
+                        IsChecked = (i == closestIdx),
+                        ToolTip = string.Format("Tamaño de fuente {0} px", (int)fontSize),
+                        Content = new TextBlock
+                        {
+                            Text = labels[i],
+                            FontSize = 10.5,
+                            FontWeight = FontWeights.SemiBold,
+                            Foreground = new SolidColorBrush(Color.FromRgb(0xE2, 0xE8, 0xF0))
+                        }
+                    };
+                    rb.Checked += (s, e) =>
+                    {
+                        _selectedFontSize = fontSize;
+                        SizeValueBadge.Text = string.Format("{0} px", (int)fontSize);
+                    };
+                    SizeButtonsPanel.Children.Add(rb);
+                }
+                SizeValueBadge.Text = string.Format("{0} px", (int)_selectedFontSize);
+            }
+            else
+            {
+                SizeSelectorLabel.Text = "Grosor";
+                int closestIdx = FindClosestIndex(_thicknessPresets, _selectedThickness);
+                for (int i = 0; i < _thicknessPresets.Length; i++)
+                {
+                    double thick = _thicknessPresets[i];
+                    double dotDiameter = 4.5 + (i * 2.5);
+                    RadioButton rb = new RadioButton
+                    {
+                        Style = dotStyle,
+                        GroupName = "SizePresets",
+                        IsChecked = (i == closestIdx),
+                        ToolTip = string.Format("Grosor {0} px", (int)thick),
+                        Content = new Ellipse
+                        {
+                            Width = dotDiameter,
+                            Height = dotDiameter,
+                            Fill = new SolidColorBrush(Color.FromRgb(0xE2, 0xE8, 0xF0))
+                        }
+                    };
+                    rb.Checked += (s, e) =>
+                    {
+                        _selectedThickness = thick;
+                        SizeValueBadge.Text = string.Format("{0} px", (int)thick);
+                    };
+                    SizeButtonsPanel.Children.Add(rb);
+                }
+                SizeValueBadge.Text = string.Format("{0} px", (int)_selectedThickness);
+            }
+        }
+
+        private static int FindClosestIndex(double[] values, double target)
+        {
+            int best = 0;
+            double bestDiff = double.MaxValue;
+            for (int i = 0; i < values.Length; i++)
+            {
+                double diff = Math.Abs(values[i] - target);
+                if (diff < bestDiff)
+                {
+                    bestDiff = diff;
+                    best = i;
+                }
+            }
+            return best;
+        }
+
+        private static int FindClosestIndex(int[] values, int target)
+        {
+            int best = 0;
+            int bestDiff = int.MaxValue;
+            for (int i = 0; i < values.Length; i++)
+            {
+                int diff = Math.Abs(values[i] - target);
+                if (diff < bestDiff)
+                {
+                    bestDiff = diff;
+                    best = i;
+                }
+            }
+            return best;
         }
 
         private void LoadImage()
@@ -119,20 +352,9 @@ namespace SnapLine.Windows
                 DrawingCanvas.Width = bmp.PixelWidth;
                 DrawingCanvas.Height = bmp.PixelHeight;
 
-                DimensionsLabel.Text = string.Format("Dimensiones: {0} × {1} px", bmp.PixelWidth, bmp.PixelHeight);
-            }
-        }
-
-        private void StrokeThicknessCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            ComboBoxItem item = StrokeThicknessCombo.SelectedItem as ComboBoxItem;
-            if (item != null && item.Tag != null)
-            {
-                double thick;
-                if (double.TryParse(item.Tag.ToString(), out thick))
-                {
-                    _selectedThickness = thick;
-                }
+                FileNameBadge.Text = Path.GetFileName(_item.FilePath);
+                DimensionsLabel.Text = string.Format("{0} × {1} px", bmp.PixelWidth, bmp.PixelHeight);
+                UpdateToolHint();
             }
         }
 
@@ -154,13 +376,13 @@ namespace SnapLine.Windows
             DrawingCanvas.CaptureMouse();
         }
 
-        private void DrawingCanvas_MouseMove(object sender, System.Windows.Input.MouseEventArgs e)
+        private void DrawingCanvas_MouseMove(object sender, MouseEventArgs e)
         {
             if (!_isDrawing) return;
 
             Point currentPoint = e.GetPosition(DrawingCanvas);
+            bool shiftHeld = (Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift;
 
-            // Eliminar preview anterior
             if (_previewElement != null)
             {
                 DrawingCanvas.Children.Remove(_previewElement);
@@ -169,15 +391,32 @@ namespace SnapLine.Windows
 
             if (RectToolRadio.IsChecked == true)
             {
-                _previewElement = CreateRectangle(_startPoint, currentPoint);
+                Point p2 = shiftHeld ? SnapToSquare(_startPoint, currentPoint) : currentPoint;
+                _previewElement = CreateRectangle(_startPoint, p2, false);
+            }
+            else if (FilledRectToolRadio.IsChecked == true)
+            {
+                Point p2 = shiftHeld ? SnapToSquare(_startPoint, currentPoint) : currentPoint;
+                _previewElement = CreateRectangle(_startPoint, p2, true);
+            }
+            else if (PixelateToolRadio.IsChecked == true)
+            {
+                _previewElement = CreatePixelatePreview(_startPoint, currentPoint);
             }
             else if (CircleToolRadio.IsChecked == true)
             {
-                _previewElement = CreateEllipse(_startPoint, currentPoint);
+                Point p2 = shiftHeld ? SnapToSquare(_startPoint, currentPoint) : currentPoint;
+                _previewElement = CreateEllipse(_startPoint, p2);
+            }
+            else if (LineToolRadio.IsChecked == true)
+            {
+                Point p2 = shiftHeld ? SnapToAngle45(_startPoint, currentPoint) : currentPoint;
+                _previewElement = CreateLine(_startPoint, p2);
             }
             else if (ArrowToolRadio.IsChecked == true)
             {
-                _previewElement = CreateArrow(_startPoint, currentPoint);
+                Point p2 = shiftHeld ? SnapToAngle45(_startPoint, currentPoint) : currentPoint;
+                _previewElement = CreateArrow(_startPoint, p2);
             }
 
             if (_previewElement != null)
@@ -193,27 +432,81 @@ namespace SnapLine.Windows
             _isDrawing = false;
             DrawingCanvas.ReleaseMouseCapture();
 
+            if (PixelateToolRadio.IsChecked == true)
+            {
+                if (_previewElement != null)
+                {
+                    DrawingCanvas.Children.Remove(_previewElement);
+                    _previewElement = null;
+                }
+
+                Point endPoint = e.GetPosition(DrawingCanvas);
+                UIElement pixelPatch = CreatePixelatedPatch(_startPoint, endPoint, _selectedPixelateBlockSize);
+                if (pixelPatch != null)
+                {
+                    DrawingCanvas.Children.Add(pixelPatch);
+                    PushDrawnElement(pixelPatch);
+                }
+                return;
+            }
+
             if (_previewElement != null)
             {
-                _drawnElements.Push(_previewElement);
+                PushDrawnElement(_previewElement);
                 _previewElement = null;
             }
         }
 
-        private System.Windows.Shapes.Rectangle CreateRectangle(Point p1, Point p2)
+        private void PushDrawnElement(UIElement element)
+        {
+            _drawnElements.Push(element);
+            _redoElements.Clear();
+            UpdateUndoRedoButtons();
+        }
+
+        private void UpdateUndoRedoButtons()
+        {
+            if (UndoButton != null) UndoButton.IsEnabled = _drawnElements.Count > 0;
+            if (RedoButton != null) RedoButton.IsEnabled = _redoElements.Count > 0;
+            if (ClearAllButton != null) ClearAllButton.IsEnabled = _drawnElements.Count > 0;
+        }
+
+        private static Point SnapToSquare(Point start, Point end)
+        {
+            double dx = end.X - start.X;
+            double dy = end.Y - start.Y;
+            double side = Math.Max(Math.Abs(dx), Math.Abs(dy));
+            return new Point(start.X + Math.Sign(dx) * side, start.Y + Math.Sign(dy) * side);
+        }
+
+        private static Point SnapToAngle45(Point start, Point end)
+        {
+            double dx = end.X - start.X;
+            double dy = end.Y - start.Y;
+            double len = Math.Sqrt(dx * dx + dy * dy);
+            if (len < 1) return end;
+
+            double angle = Math.Atan2(dy, dx);
+            double snapped = Math.Round(angle / (Math.PI / 4.0)) * (Math.PI / 4.0);
+            return new Point(start.X + Math.Cos(snapped) * len, start.Y + Math.Sin(snapped) * len);
+        }
+
+        private Rectangle CreateRectangle(Point p1, Point p2, bool isFilled)
         {
             double x = Math.Min(p1.X, p2.X);
             double y = Math.Min(p1.Y, p2.Y);
             double w = Math.Abs(p1.X - p2.X);
             double h = Math.Abs(p1.Y - p2.Y);
 
-            var rect = new System.Windows.Shapes.Rectangle
+            var rect = new Rectangle
             {
                 Width = Math.Max(1, w),
                 Height = Math.Max(1, h),
-                Stroke = _selectedBrush,
-                StrokeThickness = _selectedThickness,
-                Fill = Brushes.Transparent
+                Stroke = isFilled ? null : _selectedBrush,
+                StrokeThickness = isFilled ? 0 : _selectedThickness,
+                Fill = isFilled ? _selectedBrush : Brushes.Transparent,
+                RadiusX = isFilled ? 2 : 0,
+                RadiusY = isFilled ? 2 : 0
             };
 
             Canvas.SetLeft(rect, x);
@@ -221,14 +514,125 @@ namespace SnapLine.Windows
             return rect;
         }
 
-        private System.Windows.Shapes.Ellipse CreateEllipse(Point p1, Point p2)
+        private Rectangle CreatePixelatePreview(Point p1, Point p2)
         {
             double x = Math.Min(p1.X, p2.X);
             double y = Math.Min(p1.Y, p2.Y);
             double w = Math.Abs(p1.X - p2.X);
             double h = Math.Abs(p1.Y - p2.Y);
 
-            var el = new System.Windows.Shapes.Ellipse
+            var rect = new Rectangle
+            {
+                Width = Math.Max(1, w),
+                Height = Math.Max(1, h),
+                Stroke = new SolidColorBrush(Color.FromRgb(0x38, 0xBD, 0xF8)),
+                StrokeThickness = 1.5,
+                StrokeDashArray = new DoubleCollection { 4, 3 },
+                Fill = new SolidColorBrush(Color.FromArgb(45, 56, 189, 248))
+            };
+
+            Canvas.SetLeft(rect, x);
+            Canvas.SetTop(rect, y);
+            return rect;
+        }
+
+        /// <summary>
+        /// Genera un parche pixelado real a partir del estado actual del lienzo.
+        /// </summary>
+        private Image CreatePixelatedPatch(Point p1, Point p2, int blockSize)
+        {
+            int canvasW = (int)DrawingCanvas.Width;
+            int canvasH = (int)DrawingCanvas.Height;
+            if (canvasW <= 0 || canvasH <= 0) return null;
+
+            int x = Math.Max(0, (int)Math.Floor(Math.Min(p1.X, p2.X)));
+            int y = Math.Max(0, (int)Math.Floor(Math.Min(p1.Y, p2.Y)));
+            int right = Math.Min(canvasW, (int)Math.Ceiling(Math.Max(p1.X, p2.X)));
+            int bottom = Math.Min(canvasH, (int)Math.Ceiling(Math.Max(p1.Y, p2.Y)));
+
+            int w = right - x;
+            int h = bottom - y;
+            if (w < 4 || h < 4) return null;
+
+            // Renderizar el lienzo actual sin zoom para obtener los pixeles exactos subyacentes
+            RenderTargetBitmap canvasBmp = RenderCanvasAtNativeScale();
+            CroppedBitmap cropped = new CroppedBitmap(canvasBmp, new Int32Rect(x, y, w, h));
+
+            int stride = w * 4;
+            byte[] pixels = new byte[h * stride];
+            cropped.CopyPixels(pixels, stride, 0);
+
+            int step = Math.Max(4, blockSize);
+            for (int by = 0; by < h; by += step)
+            {
+                int blockH = Math.Min(step, h - by);
+                for (int bx = 0; bx < w; bx += step)
+                {
+                    int blockW = Math.Min(step, w - bx);
+                    long sumB = 0, sumG = 0, sumR = 0, sumA = 0;
+                    int count = 0;
+
+                    for (int py = by; py < by + blockH; py++)
+                    {
+                        int rowOffset = py * stride;
+                        for (int px = bx; px < bx + blockW; px++)
+                        {
+                            int idx = rowOffset + (px * 4);
+                            sumB += pixels[idx];
+                            sumG += pixels[idx + 1];
+                            sumR += pixels[idx + 2];
+                            sumA += pixels[idx + 3];
+                            count++;
+                        }
+                    }
+
+                    byte avgB = (byte)(sumB / count);
+                    byte avgG = (byte)(sumG / count);
+                    byte avgR = (byte)(sumR / count);
+                    byte avgA = (byte)(sumA / count);
+
+                    for (int py = by; py < by + blockH; py++)
+                    {
+                        int rowOffset = py * stride;
+                        for (int px = bx; px < bx + blockW; px++)
+                        {
+                            int idx = rowOffset + (px * 4);
+                            pixels[idx] = avgB;
+                            pixels[idx + 1] = avgG;
+                            pixels[idx + 2] = avgR;
+                            pixels[idx + 3] = avgA;
+                        }
+                    }
+                }
+            }
+
+            WriteableBitmap wb = new WriteableBitmap(w, h, 96, 96, PixelFormats.Pbgra32, null);
+            wb.WritePixels(new Int32Rect(0, 0, w, h), pixels, stride, 0);
+            wb.Freeze();
+
+            Image img = new Image
+            {
+                Source = wb,
+                Width = w,
+                Height = h,
+                Stretch = Stretch.Fill,
+                SnapsToDevicePixels = true
+            };
+            RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.NearestNeighbor);
+
+            Canvas.SetLeft(img, x);
+            Canvas.SetTop(img, y);
+            return img;
+        }
+
+        private Ellipse CreateEllipse(Point p1, Point p2)
+        {
+            double x = Math.Min(p1.X, p2.X);
+            double y = Math.Min(p1.Y, p2.Y);
+            double w = Math.Abs(p1.X - p2.X);
+            double h = Math.Abs(p1.Y - p2.Y);
+
+            var el = new Ellipse
             {
                 Width = Math.Max(1, w),
                 Height = Math.Max(1, h),
@@ -242,24 +646,36 @@ namespace SnapLine.Windows
             return el;
         }
 
+        private Line CreateLine(Point start, Point end)
+        {
+            return new Line
+            {
+                X1 = start.X,
+                Y1 = start.Y,
+                X2 = end.X,
+                Y2 = end.Y,
+                Stroke = _selectedBrush,
+                StrokeThickness = _selectedThickness,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round
+            };
+        }
+
         private System.Windows.Shapes.Path CreateArrow(Point start, Point end)
         {
             PathGeometry geometry = new PathGeometry();
             PathFigure figure = new PathFigure { StartPoint = start, IsClosed = false };
-
-            // Linea principal
             figure.Segments.Add(new LineSegment(end, true));
             geometry.Figures.Add(figure);
 
-            // Cabeza de flecha
             Vector dir = end - start;
             if (dir.Length > 5)
             {
                 dir.Normalize();
                 Vector normal = new Vector(-dir.Y, dir.X);
 
-                double arrowLength = Math.Max(12, _selectedThickness * 4);
-                double arrowWidth = Math.Max(7, _selectedThickness * 2.5);
+                double arrowLength = Math.Max(13, _selectedThickness * 3.8);
+                double arrowWidth = Math.Max(7, _selectedThickness * 2.2);
 
                 Point arrowLeft = end - dir * arrowLength + normal * arrowWidth;
                 Point arrowRight = end - dir * arrowLength - normal * arrowWidth;
@@ -277,7 +693,8 @@ namespace SnapLine.Windows
                 Fill = _selectedBrush,
                 StrokeThickness = _selectedThickness,
                 StrokeStartLineCap = PenLineCap.Round,
-                StrokeEndLineCap = PenLineCap.Round
+                StrokeEndLineCap = PenLineCap.Round,
+                StrokeLineJoin = PenLineJoin.Round
             };
         }
 
@@ -286,13 +703,14 @@ namespace SnapLine.Windows
             _activeTextBox = new TextBox
             {
                 Foreground = _selectedBrush,
-                Background = new SolidColorBrush(Color.FromArgb(180, 15, 23, 42)),
+                CaretBrush = Brushes.White,
+                Background = new SolidColorBrush(Color.FromArgb(200, 15, 23, 42)),
                 BorderBrush = _selectedBrush,
-                BorderThickness = new Thickness(1),
-                FontSize = 18,
+                BorderThickness = new Thickness(1.5),
+                FontSize = _selectedFontSize,
                 FontWeight = FontWeights.Bold,
-                Padding = new Thickness(4, 2, 4, 2),
-                MinWidth = 80,
+                Padding = new Thickness(6, 3, 6, 3),
+                MinWidth = 90,
                 AcceptsReturn = true
             };
 
@@ -304,10 +722,12 @@ namespace SnapLine.Windows
                 if (e.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Shift) == 0)
                 {
                     CommitActiveText();
+                    e.Handled = true;
                 }
                 else if (e.Key == Key.Escape)
                 {
                     CancelActiveText();
+                    e.Handled = true;
                 }
             };
 
@@ -324,6 +744,7 @@ namespace SnapLine.Windows
                 string text = _activeTextBox.Text.Trim();
                 double x = Canvas.GetLeft(_activeTextBox);
                 double y = Canvas.GetTop(_activeTextBox);
+                double fontSize = _activeTextBox.FontSize;
 
                 DrawingCanvas.Children.Remove(_activeTextBox);
                 _activeTextBox = null;
@@ -332,14 +753,14 @@ namespace SnapLine.Windows
                 {
                     Border textContainer = new Border
                     {
-                        Background = new SolidColorBrush(Color.FromArgb(140, 15, 23, 42)),
-                        CornerRadius = new CornerRadius(3),
-                        Padding = new Thickness(4, 2, 4, 2),
+                        Background = new SolidColorBrush(Color.FromArgb(165, 11, 15, 23)),
+                        CornerRadius = new CornerRadius(4),
+                        Padding = new Thickness(6, 3, 6, 3),
                         Child = new TextBlock
                         {
                             Text = text,
                             Foreground = _selectedBrush,
-                            FontSize = 18,
+                            FontSize = fontSize,
                             FontWeight = FontWeights.Bold
                         }
                     };
@@ -348,7 +769,7 @@ namespace SnapLine.Windows
                     Canvas.SetTop(textContainer, y);
 
                     DrawingCanvas.Children.Add(textContainer);
-                    _drawnElements.Push(textContainer);
+                    PushDrawnElement(textContainer);
                 }
             }
         }
@@ -370,24 +791,57 @@ namespace SnapLine.Windows
             {
                 UIElement element = _drawnElements.Pop();
                 DrawingCanvas.Children.Remove(element);
+                _redoElements.Push(element);
+                UpdateUndoRedoButtons();
             }
         }
 
-        private RenderTargetBitmap RenderCanvasToBitmap()
+        private void RedoButton_Click(object sender, RoutedEventArgs e)
+        {
+            CommitActiveText();
+
+            if (_redoElements.Count > 0)
+            {
+                UIElement element = _redoElements.Pop();
+                DrawingCanvas.Children.Add(element);
+                _drawnElements.Push(element);
+                UpdateUndoRedoButtons();
+            }
+        }
+
+        private void ClearAllButton_Click(object sender, RoutedEventArgs e)
+        {
+            CommitActiveText();
+
+            while (_drawnElements.Count > 0)
+            {
+                UIElement el = _drawnElements.Pop();
+                DrawingCanvas.Children.Remove(el);
+            }
+            _redoElements.Clear();
+            UpdateUndoRedoButtons();
+            ShowToast("Anotaciones borradas");
+        }
+
+        /// <summary>
+        /// Renderiza DrawingCanvas a su resolucion nativa exacta (1:1), sin verse afectado por el zoom visual.
+        /// </summary>
+        private RenderTargetBitmap RenderCanvasAtNativeScale()
         {
             CommitActiveText();
 
             int width = (int)DrawingCanvas.Width;
             int height = (int)DrawingCanvas.Height;
 
-            RenderTargetBitmap renderBmp = new RenderTargetBitmap(
-                width,
-                height,
-                96,
-                96,
-                PixelFormats.Pbgra32);
+            DrawingVisual dv = new DrawingVisual();
+            using (DrawingContext dc = dv.RenderOpen())
+            {
+                VisualBrush vb = new VisualBrush(DrawingCanvas);
+                dc.DrawRectangle(vb, null, new Rect(new Point(0, 0), new Size(width, height)));
+            }
 
-            renderBmp.Render(DrawingCanvas);
+            RenderTargetBitmap renderBmp = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+            renderBmp.Render(dv);
             return renderBmp;
         }
 
@@ -395,14 +849,13 @@ namespace SnapLine.Windows
         {
             try
             {
-                RenderTargetBitmap bmp = RenderCanvasToBitmap();
+                RenderTargetBitmap bmp = RenderCanvasAtNativeScale();
                 Clipboard.SetImage(bmp);
-
-                ShowToast("¡Copiado al portapapeles con éxito!");
+                ShowToast("Copiado al portapapeles");
             }
             catch (Exception ex)
             {
-                System.Windows.MessageBox.Show("Error al copiar: " + ex.Message);
+                MessageBox.Show("Error al copiar: " + ex.Message);
             }
         }
 
@@ -410,12 +863,22 @@ namespace SnapLine.Windows
         {
             try
             {
-                RenderTargetBitmap bmp = RenderCanvasToBitmap();
+                RenderTargetBitmap bmp = RenderCanvasAtNativeScale();
 
-                PngBitmapEncoder encoder = new PngBitmapEncoder();
+                BitmapEncoder encoder;
+                string ext = Path.GetExtension(_item.FilePath);
+                if (!string.IsNullOrEmpty(ext) &&
+                    (ext.Equals(".jpg", StringComparison.OrdinalIgnoreCase) || ext.Equals(".jpeg", StringComparison.OrdinalIgnoreCase)))
+                {
+                    encoder = new JpegBitmapEncoder { QualityLevel = _settingsService.Current.JpegQuality };
+                }
+                else
+                {
+                    encoder = new PngBitmapEncoder();
+                }
+
                 encoder.Frames.Add(BitmapFrame.Create(bmp));
 
-                // Guardar en archivo temporal y reemplazar para evitar bloqueos
                 string tempFile = _item.FilePath + ".tmp";
                 using (var fs = new FileStream(tempFile, FileMode.Create, FileAccess.Write))
                 {
@@ -428,44 +891,140 @@ namespace SnapLine.Windows
                 }
                 File.Move(tempFile, _item.FilePath);
 
-                // Recargar miniatura de la tarjeta
                 _item.LoadThumbnail();
 
-                ShowToast("¡Cambios guardados!");
                 DialogResult = true;
                 Close();
             }
             catch (Exception ex)
             {
-                System.Windows.MessageBox.Show("Error al guardar: " + ex.Message);
+                MessageBox.Show("Error al guardar: " + ex.Message);
             }
         }
 
         private void ShowToast(string message)
         {
             ToastLabel.Text = message;
-            var timer = new System.Windows.Threading.DispatcherTimer
+            ToastBadge.Visibility = Visibility.Visible;
+
+            if (_toastTimer == null)
             {
-                Interval = TimeSpan.FromSeconds(2.5)
-            };
-            timer.Tick += (s, e) =>
-            {
-                ToastLabel.Text = "";
-                timer.Stop();
-            };
-            timer.Start();
+                _toastTimer = new System.Windows.Threading.DispatcherTimer
+                {
+                    Interval = TimeSpan.FromSeconds(2.2)
+                };
+                _toastTimer.Tick += (s, e) =>
+                {
+                    ToastBadge.Visibility = Visibility.Collapsed;
+                    _toastTimer.Stop();
+                };
+            }
+
+            _toastTimer.Stop();
+            _toastTimer.Start();
         }
 
-        private void Window_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+        // Controles de Zoom
+        private void SetZoom(double newZoom)
         {
-            if (e.Key == Key.Z && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+            if (newZoom < 0.25) newZoom = 0.25;
+            if (newZoom > 4.0) newZoom = 4.0;
+            _currentZoom = Math.Round(newZoom, 2);
+
+            CanvasZoomTransform.ScaleX = _currentZoom;
+            CanvasZoomTransform.ScaleY = _currentZoom;
+            ZoomResetButton.Content = string.Format("{0}%", (int)Math.Round(_currentZoom * 100));
+        }
+
+        private void ZoomIn_Click(object sender, RoutedEventArgs e)
+        {
+            SetZoom(_currentZoom + 0.15);
+        }
+
+        private void ZoomOut_Click(object sender, RoutedEventArgs e)
+        {
+            SetZoom(_currentZoom - 0.15);
+        }
+
+        private void ZoomReset_Click(object sender, RoutedEventArgs e)
+        {
+            SetZoom(1.0);
+        }
+
+        private void CanvasScrollViewer_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+        {
+            if ((Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+            {
+                SetZoom(_currentZoom + (e.Delta > 0 ? 0.15 : -0.15));
+                e.Handled = true;
+            }
+        }
+
+        // Controles de ventana y ajustes
+        private void SettingsButton_Click(object sender, RoutedEventArgs e)
+        {
+            SettingsWindow win = new SettingsWindow(_settingsService, _storageService);
+            win.Owner = this;
+            win.ShowDialog();
+        }
+
+        private void MinimizeButton_Click(object sender, RoutedEventArgs e)
+        {
+            WindowState = WindowState.Minimized;
+        }
+
+        private void MaximizeButton_Click(object sender, RoutedEventArgs e)
+        {
+            WindowState = (WindowState == WindowState.Maximized) ? WindowState.Normal : WindowState.Maximized;
+        }
+
+        private void CloseButton_Click(object sender, RoutedEventArgs e)
+        {
+            Close();
+        }
+
+        private void Window_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (_activeTextBox != null && _activeTextBox.IsFocused)
+            {
+                return;
+            }
+
+            bool ctrl = (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control;
+
+            if (ctrl && e.Key == Key.Z)
             {
                 UndoButton_Click(null, null);
+                e.Handled = true;
+            }
+            else if (ctrl && e.Key == Key.Y)
+            {
+                RedoButton_Click(null, null);
+                e.Handled = true;
+            }
+            else if (ctrl && e.Key == Key.C)
+            {
+                CopyButton_Click(null, null);
+                e.Handled = true;
+            }
+            else if (ctrl && e.Key == Key.S)
+            {
+                SaveButton_Click(null, null);
                 e.Handled = true;
             }
             else if (e.Key == Key.Escape)
             {
                 Close();
+            }
+            else if (!ctrl)
+            {
+                if (e.Key == Key.R) RectToolRadio.IsChecked = true;
+                else if (e.Key == Key.B) FilledRectToolRadio.IsChecked = true;
+                else if (e.Key == Key.P) PixelateToolRadio.IsChecked = true;
+                else if (e.Key == Key.C) CircleToolRadio.IsChecked = true;
+                else if (e.Key == Key.L) LineToolRadio.IsChecked = true;
+                else if (e.Key == Key.A) ArrowToolRadio.IsChecked = true;
+                else if (e.Key == Key.T) TextToolRadio.IsChecked = true;
             }
         }
     }

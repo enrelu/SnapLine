@@ -12,7 +12,26 @@ namespace SnapLine.Models
         public string Id { get; set; }
         public string FilePath { get; set; }
         public DateTime Timestamp { get; set; }
-        public double TiltAngle { get; set; }
+
+        // Factor aleatorio entre -1.0 y +1.0 para que el angulo sea escalable con los ajustes
+        public double TiltFactor { get; private set; }
+
+        // Desfase vertical organico sutil (0 a 5 px) para variar la altura de colgado
+        public double HangOffset { get; private set; }
+
+        private double _tiltAngle;
+        public double TiltAngle
+        {
+            get { return _tiltAngle; }
+            set
+            {
+                if (Math.Abs(_tiltAngle - value) > 0.001)
+                {
+                    _tiltAngle = value;
+                    OnPropertyChanged("TiltAngle");
+                }
+            }
+        }
 
         private BitmapSource _thumbnail;
         public BitmapSource Thumbnail
@@ -42,18 +61,38 @@ namespace SnapLine.Models
             }
         }
 
-        public CaptureItem()
+        public CaptureItem() : this(3.2)
+        {
+        }
+
+        public CaptureItem(double maxTiltAngle)
         {
             Id = Guid.NewGuid().ToString("N");
             Timestamp = DateTime.Now;
-            // Angulo sutil de inclinacion entre -2.5 y +2.5 grados
-            TiltAngle = (_random.NextDouble() * 5.0) - 2.5;
+            TiltFactor = (_random.NextDouble() * 2.0) - 1.0;
+            HangOffset = _random.NextDouble() * 4.5;
+            TiltAngle = TiltFactor * maxTiltAngle;
         }
 
-        public CaptureItem(string filePath) : this()
+        public CaptureItem(string filePath, double maxTiltAngle = 3.2) : this(maxTiltAngle)
         {
             FilePath = filePath;
+            if (File.Exists(filePath))
+            {
+                try
+                {
+                    Timestamp = File.GetLastWriteTime(filePath);
+                }
+                catch
+                {
+                }
+            }
             LoadThumbnail();
+        }
+
+        public void ApplyMaxTilt(double maxTiltAngle)
+        {
+            TiltAngle = TiltFactor * maxTiltAngle;
         }
 
         public void LoadThumbnail()

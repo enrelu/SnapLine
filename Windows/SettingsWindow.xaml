@@ -1,0 +1,530 @@
+<Window x:Class="SnapLine.Windows.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Ajustes - SnapLine"
+        Width="780"
+        Height="580"
+        MinWidth="700"
+        MinHeight="500"
+        WindowStartupLocation="CenterScreen"
+        WindowStyle="None"
+        AllowsTransparency="False"
+        ResizeMode="CanResizeWithGrip"
+        Background="#0B0F17"
+        Foreground="#F1F5F9"
+        FontFamily="Segoe UI"
+        KeyDown="Window_KeyDown">
+
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="46"
+                      ResizeBorderThickness="6"
+                      CornerRadius="0"
+                      GlassFrameThickness="0" />
+    </WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <Style x:Key="NavTabStyle" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="#94A3B8" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="14,10" />
+            <Setter Property="Margin" Value="0,2" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="navBorder"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="8"
+                                Padding="{TemplateBinding Padding}">
+                            <Grid>
+                                <Border x:Name="activeIndicator"
+                                        Width="3"
+                                        Height="16"
+                                        CornerRadius="1.5"
+                                        Background="#3B82F6"
+                                        HorizontalAlignment="Left"
+                                        Margin="-10,0,0,0"
+                                        Visibility="Collapsed" />
+                                <ContentPresenter VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="navBorder" Property="Background" Value="#182234" />
+                                <Setter Property="Foreground" Value="#E2E8F0" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="navBorder" Property="Background" Value="#1C2942" />
+                                <Setter TargetName="activeIndicator" Property="Visibility" Value="Visible" />
+                                <Setter Property="Foreground" Value="#FFFFFF" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="WindowCloseButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="#94A3B8" />
+            <Setter Property="Width" Value="36" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="6">
+                            <Path Data="M 4,4 L 12,12 M 12,4 L 4,12"
+                                  Stroke="{TemplateBinding Foreground}"
+                                  StrokeThickness="1.6"
+                                  StrokeStartLineCap="Round"
+                                  StrokeEndLineCap="Round"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="#DC2626" />
+                                <Setter Property="Foreground" Value="#FFFFFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SectionCardStyle" TargetType="Border">
+            <Setter Property="Background" Value="#131A26" />
+            <Setter Property="BorderBrush" Value="#222E42" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="16,14" />
+            <Setter Property="Margin" Value="0,0,0,12" />
+        </Style>
+
+        <Style x:Key="ValueBadgeStyle" TargetType="Border">
+            <Setter Property="Background" Value="#1C2942" />
+            <Setter Property="BorderBrush" Value="#2E4166" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="Padding" Value="8,2" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </Window.Resources>
+
+    <Border BorderBrush="#263244" BorderThickness="1">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="46" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- BARRA DE TITULO OSCURA -->
+            <Border Grid.Row="0" Background="#101622" BorderBrush="#1F293B" BorderThickness="0,0,0,1" Padding="18,0,10,0">
+                <Grid>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="24" Height="24" CornerRadius="6" Background="#1E293B" Margin="0,0,10,0">
+                            <Path Data="M 12,8.5 A 3.5,3.5 0 1,0 12,15.5 A 3.5,3.5 0 1,0 12,8.5 M 19.4,13.5 L 21,12 L 19.4,10.5 L 18.9,9.2 L 19.9,7.4 L 18.5,6 L 16.7,7 L 15.4,6.5 L 14.8,4.5 L 12.8,4.5 L 12.2,6.5 L 10.9,7 L 9.1,6 L 7.7,7.4 L 8.7,9.2 L 8.2,10.5 L 6.6,12 L 8.2,13.5 L 8.7,14.8 L 7.7,16.6 L 9.1,18 L 10.9,17 L 12.2,17.5 L 12.8,19.5 L 14.8,19.5 L 15.4,17.5 L 16.7,17 L 18.5,18 L 19.9,16.6 L 18.9,14.8 Z"
+                                  Stroke="#60A5FA"
+                                  StrokeThickness="1.3"
+                                  Stretch="Uniform"
+                                  Width="14"
+                                  Height="14"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center" />
+                        </Border>
+                        <TextBlock Text="Ajustes de SnapLine" FontSize="14" FontWeight="SemiBold" Foreground="#F8FAFC" VerticalAlignment="Center" />
+                    </StackPanel>
+
+                    <Button HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource WindowCloseButtonStyle}"
+                            Click="CancelButton_Click"
+                            ToolTip="Cerrar (Esc)" />
+                </Grid>
+            </Border>
+
+            <!-- CUERPO CON NAVEGACION LATERAL + CONTENIDO -->
+            <Grid Grid.Row="1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="205" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- SIDEBAR -->
+                <Border Grid.Column="0" Background="#0E141F" BorderBrush="#1F293B" BorderThickness="0,0,1,0" Padding="12,14">
+                    <StackPanel>
+                        <TextBlock Text="CATEGORÍAS" Foreground="#64748B" FontSize="10.5" FontWeight="Bold" Margin="10,0,0,8" />
+
+                        <RadioButton x:Name="NavStorage" Style="{StaticResource NavTabStyle}" GroupName="SettingsNav" IsChecked="True" Checked="Nav_Checked">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="M 2,4 L 7,4 L 9,6 L 16,6 L 16,14 L 2,14 Z" Stroke="#60A5FA" StrokeThickness="1.4" Fill="Transparent" Width="16" Height="14" Stretch="Uniform" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                <TextBlock Text="Almacenamiento" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </RadioButton>
+
+                        <RadioButton x:Name="NavClothesline" Style="{StaticResource NavTabStyle}" GroupName="SettingsNav" Checked="Nav_Checked">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="M 1,4 Q 8,9 15,4 M 5,6 L 5,13 L 11,13 L 11,6" Stroke="#F59E0B" StrokeThickness="1.4" Fill="Transparent" Width="16" Height="14" Stretch="Uniform" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                <TextBlock Text="Tendedero" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </RadioButton>
+
+                        <RadioButton x:Name="NavCapture" Style="{StaticResource NavTabStyle}" GroupName="SettingsNav" Checked="Nav_Checked">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="M 2,5 L 5,5 L 6.5,3 L 11.5,3 L 13,5 L 16,5 L 16,14 L 2,14 Z M 9,7 A 2.5,2.5 0 1,0 9,12 A 2.5,2.5 0 1,0 9,7" Stroke="#10B981" StrokeThickness="1.4" Fill="Transparent" Width="16" Height="14" Stretch="Uniform" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                <TextBlock Text="Captura y Atajos" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </RadioButton>
+
+                        <RadioButton x:Name="NavEditor" Style="{StaticResource NavTabStyle}" GroupName="SettingsNav" Checked="Nav_Checked">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="M 11,2 L 15,6 L 6,15 L 2,15 L 2,11 Z" Stroke="#A78BFA" StrokeThickness="1.4" Fill="Transparent" Width="16" Height="14" Stretch="Uniform" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                <TextBlock Text="Editor y Sistema" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </RadioButton>
+                    </StackPanel>
+                </Border>
+
+                <!-- PANEL DE CONTENIDO -->
+                <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24,20">
+                    <Grid>
+                        <!-- 1. ALMACENAMIENTO -->
+                        <StackPanel x:Name="PanelStorage" Visibility="Visible">
+                            <TextBlock Text="Almacenamiento de capturas" FontSize="18" FontWeight="SemiBold" Foreground="#F8FAFC" Margin="0,0,0,4" />
+                            <TextBlock Text="Elige dónde se guardan las imágenes, el formato y el límite del historial." FontSize="12.5" Foreground="#94A3B8" Margin="0,0,0,16" />
+
+                            <Border Style="{StaticResource SectionCardStyle}">
+                                <StackPanel>
+                                    <TextBlock Text="Carpeta de destino" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,8" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="CapturesFolderTextBox" Grid.Column="0" Style="{StaticResource DarkTextBoxStyle}" Margin="0,0,8,0" />
+                                        <Button Grid.Column="1" Content="Examinar..." Style="{StaticResource DarkButtonStyle}" Click="BrowseFolderButton_Click" Margin="0,0,6,0" />
+                                        <Button Grid.Column="2" Content="Abrir" Style="{StaticResource DarkButtonStyle}" Click="OpenFolderButton_Click" ToolTip="Abrir carpeta en el Explorador" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource SectionCardStyle}">
+                                <StackPanel>
+                                    <Grid Margin="0,0,0,12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="150" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Formato de imagen" FontWeight="SemiBold" FontSize="13" />
+                                            <TextBlock Text="PNG mantiene máxima nitidez; JPEG ocupa menos espacio." FontSize="11.5" Foreground="#94A3B8" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                        <ComboBox x:Name="ImageFormatCombo" Grid.Column="1" Style="{StaticResource DarkComboBoxStyle}" SelectionChanged="ImageFormatCombo_SelectionChanged">
+                                            <ComboBoxItem Content="PNG (Sin pérdida)" Tag="PNG" />
+                                            <ComboBoxItem Content="JPEG (Ligero)" Tag="JPEG" />
+                                        </ComboBox>
+                                    </Grid>
+
+                                    <Grid x:Name="JpegQualityRow" Margin="0,0,0,12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="150" />
+                                            <ColumnDefinition Width="52" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="Calidad JPEG" FontSize="13" Foreground="#CBD5E1" VerticalAlignment="Center" />
+                                        <Slider x:Name="JpegQualitySlider" Grid.Column="1" Minimum="50" Maximum="100" TickFrequency="1" Style="{StaticResource DarkSliderStyle}" ValueChanged="Slider_ValueChanged" />
+                                        <Border Grid.Column="2" Style="{StaticResource ValueBadgeStyle}" HorizontalAlignment="Right">
+                                            <TextBlock x:Name="JpegQualityLabel" Text="92%" FontSize="11.5" Foreground="#93C5FD" FontWeight="SemiBold" />
+                                        </Border>
+                                    </Grid>
+
+                                    <Rectangle Height="1" Fill="#1F293B" Margin="0,4,0,12" />
+
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="180" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Prefijo de nombre de archivo" FontWeight="SemiBold" FontSize="13" />
+                                            <TextBlock Text="Ej.: captura_20261218_093000.png" FontSize="11.5" Foreground="#94A3B8" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                        <TextBox x:Name="FilePrefixTextBox" Grid.Column="1" Style="{StaticResource DarkTextBoxStyle}" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource SectionCardStyle}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="160" />
+                                        <ColumnDefinition Width="52" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Máximo de fotos en el tendedero" FontWeight="SemiBold" FontSize="13" />
+                                        <TextBlock Text="Las capturas antiguas siguen guardadas en disco." FontSize="11.5" Foreground="#94A3B8" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <Slider x:Name="MaxHistorySlider" Grid.Column="1" Minimum="5" Maximum="50" TickFrequency="1" Style="{StaticResource DarkSliderStyle}" ValueChanged="Slider_ValueChanged" />
+                                    <Border Grid.Column="2" Style="{StaticResource ValueBadgeStyle}" HorizontalAlignment="Right">
+                                        <TextBlock x:Name="MaxHistoryLabel" Text="20" FontSize="11.5" Foreground="#93C5FD" FontWeight="SemiBold" />
+                                    </Border>
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- 2. TENDEDERO -->
+                        <StackPanel x:Name="PanelClothesline" Visibility="Collapsed">
+                            <TextBlock Text="Comportamiento y estética del tendedero" FontSize="18" FontWeight="SemiBold" Foreground="#F8FAFC" Margin="0,0,0,4" />
+                            <TextBlock Text="Personaliza cómo aparece, se oculta y cuelga la cuerda de fotos." FontSize="12.5" Foreground="#94A3B8" Margin="0,0,0,16" />
+
+                            <Border Style="{StaticResource SectionCardStyle}">
+                                <StackPanel>
+                                    <CheckBox x:Name="EnableTopEdgeHoverCheck" Style="{StaticResource ToggleSwitchStyle}" Margin="0,0,0,12">
+                                        <StackPanel>
+                                            <TextBlock Text="Desplegar al acercar el ratón al borde superior" FontWeight="SemiBold" FontSize="13" />
+                                            <TextBlock Text="Mantiene la cuerda accesible en cualquier momento." FontSize="11.5" Foreground="#94A3B8" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </CheckBox>
+
+                                    <Grid Margin="0,0,0,12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="150" />
+                                            <ColumnDefinition Width="64" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="Retardo en el borde superior" FontSize="13" Foreground="#CBD5E1" VerticalAlignment="Center" />
+                                        <Slider x:Name="HoverDelaySlider" Grid.Column="1" Minimum="200" Maximum="2000" TickFrequency="100" Style="{StaticResource DarkSliderStyle}" ValueChanged="Slider_ValueChanged" />
+                                        <Border Grid.Column="2" Style="{StaticResource ValueBadgeStyle}" HorizontalAlignment="Right">
+                                            <TextBlock x:Name="HoverDelayLabel" Text="800 ms" FontSize="11.5" Foreground="#93C5FD" FontWeight="SemiBold" />
+                                        </Border>
+                                    </Grid>
+
+                                    <Rectangle Height="1" Fill="#1F293B" Margin="0,4,0,12" />
+
+                                    <CheckBox x:Name="RemoveOnDragDropCheck" Style="{StaticResource ToggleSwitchStyle}">
+                                        <StackPanel>
+                                            <TextBlock Text="Descolgar foto al arrastrarla a otra aplicación" FontWeight="SemiBold" FontSize="13" />
+                                            <TextBlock Text="Si se desactiva, la foto permanecerá colgada tras soltarla." FontSize="11.5" Foreground="#94A3B8" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </CheckBox>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource SectionCardStyle}">
+                                <StackPanel>
+                                    <Grid Margin="0,0,0,12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="150" />
+                                            <ColumnDefinition Width="64" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Auto-ocultar inicial (0 = manual)" FontWeight="SemiBold" FontSize="13" />
+                                            <TextBlock Text="Segundos visible al desplegarse sin interacción." FontSize="11.5" Foreground="#94A3B8" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                        <Slider x:Name="AutoHideInitialSlider" Grid.Column="1" Minimum="0" Maximum="30" TickFrequency="1" Style="{StaticResource DarkSliderStyle}" ValueChanged="Slider_ValueChanged" />
+                                        <Border Grid.Column="2" Style="{StaticResource ValueBadgeStyle}" HorizontalAlignment="Right">
+                                            <TextBlock x:Name="AutoHideInitialLabel" Text="7 s" FontSize="11.5" Foreground="#93C5FD" FontWeight="SemiBold" />
+                                        </Border>
+                                    </Grid>
+
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="150" />
+                                            <ColumnDefinition Width="64" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Auto-ocultar al apartar el cursor" FontWeight="SemiBold" FontSize="13" />
+                                            <TextBlock Text="Segundos tras sacar el ratón del tendedero." FontSize="11.5" Foreground="#94A3B8" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                        <Slider x:Name="AutoHideLeaveSlider" Grid.Column="1" Minimum="1" Maximum="15" TickFrequency="1" Style="{StaticResource DarkSliderStyle}" ValueChanged="Slider_ValueChanged" />
+                                        <Border Grid.Column="2" Style="{StaticResource ValueBadgeStyle}" HorizontalAlignment="Right">
+                                            <TextBlock x:Name="AutoHideLeaveLabel" Text="4 s" FontSize="11.5" Foreground="#93C5FD" FontWeight="SemiBold" />
+                                        </Border>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource SectionCardStyle}">
+                                <StackPanel>
+                                    <Grid Margin="0,0,0,12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="150" />
+                                            <ColumnDefinition Width="64" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Curvatura orgánica de la cuerda" FontWeight="SemiBold" FontSize="13" />
+                                            <TextBlock Text="Caída natural de la cuerda entre los extremos." FontSize="11.5" Foreground="#94A3B8" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                        <Slider x:Name="RopeSagSlider" Grid.Column="1" Minimum="0" Maximum="26" TickFrequency="1" Style="{StaticResource DarkSliderStyle}" ValueChanged="Slider_ValueChanged" />
+                                        <Border Grid.Column="2" Style="{StaticResource ValueBadgeStyle}" HorizontalAlignment="Right">
+                                            <TextBlock x:Name="RopeSagLabel" Text="16 px" FontSize="11.5" Foreground="#93C5FD" FontWeight="SemiBold" />
+                                        </Border>
+                                    </Grid>
+
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="150" />
+                                            <ColumnDefinition Width="64" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Inclinación orgánica de las fotos" FontWeight="SemiBold" FontSize="13" />
+                                            <TextBlock Text="Ángulo aleatorio máximo de balanceo natural (0° = rectas)." FontSize="11.5" Foreground="#94A3B8" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                        <Slider x:Name="MaxTiltSlider" Grid.Column="1" Minimum="0" Maximum="6" TickFrequency="0.5" Style="{StaticResource DarkSliderStyle}" ValueChanged="Slider_ValueChanged" />
+                                        <Border Grid.Column="2" Style="{StaticResource ValueBadgeStyle}" HorizontalAlignment="Right">
+                                            <TextBlock x:Name="MaxTiltLabel" Text="3.2°" FontSize="11.5" Foreground="#93C5FD" FontWeight="SemiBold" />
+                                        </Border>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- 3. CAPTURA Y ATAJOS -->
+                        <StackPanel x:Name="PanelCapture" Visibility="Collapsed">
+                            <TextBlock Text="Captura y atajos globales" FontSize="18" FontWeight="SemiBold" Foreground="#F8FAFC" Margin="0,0,0,4" />
+                            <TextBlock Text="Configura cómo disparar nuevas capturas y qué ocurre al completarlas." FontSize="12.5" Foreground="#94A3B8" Margin="0,0,0,16" />
+
+                            <Border Style="{StaticResource SectionCardStyle}">
+                                <StackPanel>
+                                    <CheckBox x:Name="InterceptPrintScreenCheck" Style="{StaticResource ToggleSwitchStyle}" Margin="0,0,0,14">
+                                        <StackPanel>
+                                            <TextBlock Text="Interceptar tecla Impr Pant (PrintScreen)" FontWeight="SemiBold" FontSize="13" />
+                                            <TextBlock Text="Lanza el selector de área de SnapLine al pulsar Impr Pant." FontSize="11.5" Foreground="#94A3B8" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </CheckBox>
+
+                                    <CheckBox x:Name="EnableCtrlShiftSCheck" Style="{StaticResource ToggleSwitchStyle}">
+                                        <StackPanel>
+                                            <TextBlock Text="Activar atajo Ctrl + Shift + S" FontWeight="SemiBold" FontSize="13" />
+                                            <TextBlock Text="Atajo alternativo para iniciar una captura rápida." FontSize="11.5" Foreground="#94A3B8" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </CheckBox>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource SectionCardStyle}">
+                                <StackPanel>
+                                    <CheckBox x:Name="ShowClotheslineOnCaptureCheck" Style="{StaticResource ToggleSwitchStyle}" Margin="0,0,0,14">
+                                        <StackPanel>
+                                            <TextBlock Text="Mostrar tendedero automáticamente tras capturar" FontWeight="SemiBold" FontSize="13" />
+                                            <TextBlock Text="Despliega la cuerda al terminar un recorte." FontSize="11.5" Foreground="#94A3B8" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </CheckBox>
+
+                                    <CheckBox x:Name="AutoCopyOnCaptureCheck" Style="{StaticResource ToggleSwitchStyle}">
+                                        <StackPanel>
+                                            <TextBlock Text="Copiar captura al portapapeles automáticamente" FontWeight="SemiBold" FontSize="13" />
+                                            <TextBlock Text="Permite pegar con Ctrl+V inmediatamente después de recortar." FontSize="11.5" Foreground="#94A3B8" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </CheckBox>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- 4. EDITOR Y SISTEMA -->
+                        <StackPanel x:Name="PanelEditor" Visibility="Collapsed">
+                            <TextBlock Text="Valores predeterminados del editor y sistema" FontSize="18" FontWeight="SemiBold" Foreground="#F8FAFC" Margin="0,0,0,4" />
+                            <TextBlock Text="Define las preferencias iniciales de dibujo y el inicio automático." FontSize="12.5" Foreground="#94A3B8" Margin="0,0,0,16" />
+
+                            <Border Style="{StaticResource SectionCardStyle}">
+                                <StackPanel>
+                                    <Grid Margin="0,0,0,14">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Color inicial del editor" FontWeight="SemiBold" FontSize="13" />
+                                            <TextBlock Text="Color seleccionado por defecto al abrir una captura." FontSize="11.5" Foreground="#94A3B8" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                        <StackPanel x:Name="DefaultColorPalette" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" />
+                                    </Grid>
+
+                                    <Grid Margin="0,0,0,12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="150" />
+                                            <ColumnDefinition Width="60" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="Grosor de trazo predeterminado" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" />
+                                        <Slider x:Name="DefaultThicknessSlider" Grid.Column="1" Minimum="1" Maximum="12" TickFrequency="1" Style="{StaticResource DarkSliderStyle}" ValueChanged="Slider_ValueChanged" />
+                                        <Border Grid.Column="2" Style="{StaticResource ValueBadgeStyle}" HorizontalAlignment="Right">
+                                            <TextBlock x:Name="DefaultThicknessLabel" Text="3 px" FontSize="11.5" Foreground="#93C5FD" FontWeight="SemiBold" />
+                                        </Border>
+                                    </Grid>
+
+                                    <Grid Margin="0,0,0,12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="150" />
+                                            <ColumnDefinition Width="60" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="Tamaño de fuente de texto" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" />
+                                        <Slider x:Name="DefaultFontSizeSlider" Grid.Column="1" Minimum="12" Maximum="36" TickFrequency="2" Style="{StaticResource DarkSliderStyle}" ValueChanged="Slider_ValueChanged" />
+                                        <Border Grid.Column="2" Style="{StaticResource ValueBadgeStyle}" HorizontalAlignment="Right">
+                                            <TextBlock x:Name="DefaultFontSizeLabel" Text="18 px" FontSize="11.5" Foreground="#93C5FD" FontWeight="SemiBold" />
+                                        </Border>
+                                    </Grid>
+
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="150" />
+                                            <ColumnDefinition Width="60" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="Tamaño de bloque al pixelar" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" />
+                                        <Slider x:Name="DefaultPixelateSlider" Grid.Column="1" Minimum="6" Maximum="28" TickFrequency="2" Style="{StaticResource DarkSliderStyle}" ValueChanged="Slider_ValueChanged" />
+                                        <Border Grid.Column="2" Style="{StaticResource ValueBadgeStyle}" HorizontalAlignment="Right">
+                                            <TextBlock x:Name="DefaultPixelateLabel" Text="12 px" FontSize="11.5" Foreground="#93C5FD" FontWeight="SemiBold" />
+                                        </Border>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource SectionCardStyle}">
+                                <CheckBox x:Name="StartWithWindowsCheck" Style="{StaticResource ToggleSwitchStyle}">
+                                    <StackPanel>
+                                        <TextBlock Text="Iniciar SnapLine con Windows" FontWeight="SemiBold" FontSize="13" />
+                                        <TextBlock Text="Arranca automáticamente en segundo plano al iniciar sesión." FontSize="11.5" Foreground="#94A3B8" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </CheckBox>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+            </Grid>
+
+            <!-- PIE CON ACCIONES -->
+            <Border Grid.Row="2" Background="#101622" BorderBrush="#1F293B" BorderThickness="0,1,0,0" Padding="18,12">
+                <Grid>
+                    <Button Content="Restaurar predeterminados"
+                            HorizontalAlignment="Left"
+                            Style="{StaticResource DarkButtonStyle}"
+                            Click="ResetDefaultsButton_Click" />
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="Cancelar"
+                                Style="{StaticResource DarkButtonStyle}"
+                                Margin="0,0,8,0"
+                                Click="CancelButton_Click" />
+                        <Button Content="Guardar cambios"
+                                Style="{StaticResource AccentButtonStyle}"
+                                Click="SaveButton_Click" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
@@ -41,14 +42,13 @@ namespace SnapLine.Services
         }
 
         /// <summary>
-        /// Recorta una region rectangular del bitmap completo y la guarda en disco como PNG.
+        /// Recorta una region rectangular del bitmap completo y la guarda en disco (PNG o JPEG).
         /// </summary>
-        public static void SaveCroppedRegion(Bitmap fullScreenBitmap, Rectangle cropRect, string destinationPath)
+        public static void SaveCroppedRegion(Bitmap fullScreenBitmap, Rectangle cropRect, string destinationPath, string format = "PNG", int jpegQuality = 92)
         {
             if (cropRect.Width <= 0 || cropRect.Height <= 0)
                 throw new ArgumentException("El area seleccionada no es valida.");
 
-            // Asegurar que el rectangulo no sobrepase los limites del bitmap
             int x = Math.Max(0, cropRect.X);
             int y = Math.Max(0, cropRect.Y);
             int width = Math.Min(cropRect.Width, fullScreenBitmap.Width - x);
@@ -60,7 +60,33 @@ namespace SnapLine.Services
 
             using (Bitmap cropped = fullScreenBitmap.Clone(safeRect, fullScreenBitmap.PixelFormat))
             {
-                cropped.Save(destinationPath, ImageFormat.Png);
+                string dir = Path.GetDirectoryName(destinationPath);
+                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                }
+
+                if (!string.IsNullOrEmpty(format) && format.Equals("JPEG", StringComparison.OrdinalIgnoreCase))
+                {
+                    ImageCodecInfo jpgEncoder = ImageCodecInfo.GetImageDecoders()
+                        .FirstOrDefault(c => c.FormatID == ImageFormat.Jpeg.Guid);
+                    if (jpgEncoder != null)
+                    {
+                        using (EncoderParameters encoderParams = new EncoderParameters(1))
+                        {
+                            encoderParams.Param[0] = new EncoderParameter(Encoder.Quality, (long)jpegQuality);
+                            cropped.Save(destinationPath, jpgEncoder, encoderParams);
+                        }
+                    }
+                    else
+                    {
+                        cropped.Save(destinationPath, ImageFormat.Jpeg);
+                    }
+                }
+                else
+                {
+                    cropped.Save(destinationPath, ImageFormat.Png);
+                }
             }
         }
     }
