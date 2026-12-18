@@ -1,0 +1,125 @@
+<Window x:Class="SnapLine.Windows.ScrollingCaptureWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="SnapLine - Captura con Scroll"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="{x:Null}"
+        Topmost="True"
+        ShowInTaskbar="False">
+
+    <Window.Resources>
+        <Style x:Key="BarBtnStyle" TargetType="Button">
+            <Setter Property="Background" Value="#1E293B" />
+            <Setter Property="Foreground" Value="#F1F5F9" />
+            <Setter Property="BorderBrush" Value="#334155" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="10,5" />
+            <Setter Property="Margin" Value="3,0" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="b"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="#334155" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SaveBtnStyle" TargetType="Button" BasedOn="{StaticResource BarBtnStyle}">
+            <Setter Property="Background" Value="#10B981" />
+            <Setter Property="BorderBrush" Value="#34D399" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="b"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="#059669" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Canvas x:Name="OverlayCanvas" Background="{x:Null}">
+        <!-- Marco exterior alrededor de la zona de captura (fuera de los pixeles capturados) -->
+        <Border x:Name="CaptureFrameBorder"
+                BorderBrush="#10B981"
+                BorderThickness="2.5"
+                CornerRadius="2"
+                IsHitTestVisible="False">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="10" ShadowDepth="0" Opacity="0.6" Color="#10B981" />
+            </Border.Effect>
+        </Border>
+
+        <!-- Mini barra flotante minimalista -->
+        <Border x:Name="ControlBar"
+                Background="#F00F172A"
+                BorderBrush="#334155"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="12,6">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="18" ShadowDepth="4" Opacity="0.55" />
+            </Border.Effect>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="#10B981" Margin="0,0,8,0" VerticalAlignment="Center" />
+
+                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                    <TextBlock x:Name="StatusText"
+                               Text="0 × 0 px"
+                               Foreground="#F8FAFC"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               FontFamily="Segoe UI" />
+                    <TextBlock x:Name="HintText"
+                               Text="Haz scroll hacia abajo con la rueda del ratón"
+                               Foreground="#94A3B8"
+                               FontSize="10.5"
+                               FontFamily="Segoe UI" />
+                </StackPanel>
+
+                <Button x:Name="SaveButton"
+                        Style="{StaticResource SaveBtnStyle}"
+                        Click="SaveButton_Click"
+                        ToolTip="Guardar captura completa (Enter)">
+                    <TextBlock Text="Guardar (Enter)" />
+                </Button>
+
+                <Button x:Name="CancelButton"
+                        Style="{StaticResource BarBtnStyle}"
+                        Click="CancelButton_Click"
+                        ToolTip="Cancelar (Esc)">
+                    <TextBlock Text="✕" />
+                </Button>
+            </StackPanel>
+        </Border>
+    </Canvas>
+</Window>

@@ -324,7 +324,7 @@ namespace SnapLine.Windows
             {
                 Panel.SetZIndex(cardGrid, 50);
 
-                StackPanel buttonsPanel = cardGrid.FindName("ActionButtonsPanel") as StackPanel;
+                FrameworkElement buttonsPanel = cardGrid.FindName("ActionButtonsPanel") as FrameworkElement;
                 if (buttonsPanel != null) buttonsPanel.Visibility = Visibility.Visible;
 
                 TransformGroup transformGroup = cardGrid.RenderTransform as TransformGroup;
@@ -362,7 +362,7 @@ namespace SnapLine.Windows
             {
                 Panel.SetZIndex(cardGrid, 0);
 
-                StackPanel buttonsPanel = cardGrid.FindName("ActionButtonsPanel") as StackPanel;
+                FrameworkElement buttonsPanel = cardGrid.FindName("ActionButtonsPanel") as FrameworkElement;
                 if (buttonsPanel != null) buttonsPanel.Visibility = Visibility.Collapsed;
 
                 CaptureItem item = cardGrid.DataContext as CaptureItem;

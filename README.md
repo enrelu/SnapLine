@@ -6,7 +6,8 @@ Gestor ligero de capturas de pantalla para Windows con un **tendedero flotante o
 
 ## Características
 
-- **Captura rápida de pantalla**: pulsa `Impr Pant` o `Ctrl + Shift + S` para seleccionar un área (o `Esc` para cancelar).
+- **Captura rápida a resolución nativa**: pulsa `Impr Pant` o `Ctrl + Shift + S` para seleccionar un área (o `Esc` para cancelar). Soporte DPI *Per-Monitor V2* para máxima nitidez en pantallas con escalado y configuraciones multimonitor.
+- **Captura con scroll (opcional)**: pulsa `S` en el selector (o elige *Captura con scroll* desde la bandeja) para seleccionar un área, hacer scroll directamente con la rueda/touchpad y empalmar automáticamente la página completa en una sola imagen larga (`Enter` para guardar).
 - **Tendedero orgánico flotante**: tus capturas recientes cuelgan de una cuerda curva trenzada con pinzas de madera y balanceo natural. Acerca el puntero al borde superior de la pantalla para desplegarlo cuando lo necesites.
 - **Arrastrar y soltar**: arrastra cualquier polaroid directamente hacia navegadores, chats, correo o editores de documentos.
 - **Editor de anotaciones en modo oscuro**:

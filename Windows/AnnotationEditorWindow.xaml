@@ -524,7 +524,9 @@
                                     MouseUp="DrawingCanvas_MouseUp"
                                     Cursor="Cross">
                                 <Image x:Name="ScreenshotImage"
-                                       Stretch="None"
+                                       Stretch="Fill"
+                                       UseLayoutRounding="True"
+                                       SnapsToDevicePixels="True"
                                        RenderOptions.BitmapScalingMode="HighQuality"
                                        Canvas.Left="0"
                                        Canvas.Top="0" />

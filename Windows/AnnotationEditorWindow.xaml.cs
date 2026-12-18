@@ -356,6 +356,8 @@ namespace SnapLine.Windows
                     bmp.Freeze();
 
                     ScreenshotImage.Source = bmp;
+                    ScreenshotImage.Width = bmp.PixelWidth;
+                    ScreenshotImage.Height = bmp.PixelHeight;
                     DrawingCanvas.Width = bmp.PixelWidth;
                     DrawingCanvas.Height = bmp.PixelHeight;
 

@@ -17,27 +17,26 @@
         KeyDown="Window_KeyDown">
 
     <Window.Resources>
-        <!-- Boton X de descolgar tarjeta -->
+        <!-- Boton X de descolgar tarjeta (dentro de capsula oscura elegante) -->
         <Style x:Key="CloseCardButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="#E6EF4444" />
-            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="#E2E8F0" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Width" Value="24" />
             <Setter Property="Height" Value="24" />
             <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="UseLayoutRounding" Value="True" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="btnBorder"
                                 Background="{TemplateBinding Background}"
-                                CornerRadius="12"
-                                BorderBrush="#66FFFFFF"
-                                BorderThickness="1">
-                            <Border.Effect>
-                                <DropShadowEffect BlurRadius="6" ShadowDepth="1" Opacity="0.35" />
-                            </Border.Effect>
-                            <Path Data="M 6.5,6.5 L 13.5,13.5 M 13.5,6.5 L 6.5,13.5"
-                                  Stroke="#FFFFFF"
+                                CornerRadius="6">
+                            <Path Data="M 0,0 L 8,8 M 8,0 L 0,8"
+                                  Width="9"
+                                  Height="9"
+                                  Stretch="Uniform"
+                                  Stroke="{TemplateBinding Foreground}"
                                   StrokeThickness="1.8"
                                   StrokeStartLineCap="Round"
                                   StrokeEndLineCap="Round"
@@ -46,7 +45,8 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="btnBorder" Property="Background" Value="#DC2626" />
+                                <Setter TargetName="btnBorder" Property="Background" Value="#EF4444" />
+                                <Setter Property="Foreground" Value="#FFFFFF" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -54,35 +54,36 @@
             </Setter>
         </Style>
 
-        <!-- Boton de editar tarjeta -->
+        <!-- Boton de editar tarjeta (dentro de capsula oscura elegante) -->
         <Style x:Key="EditCardButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="#E62563EB" />
-            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="#E2E8F0" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Width" Value="24" />
             <Setter Property="Height" Value="24" />
             <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="UseLayoutRounding" Value="True" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="btnBorder"
                                 Background="{TemplateBinding Background}"
-                                CornerRadius="12"
-                                BorderBrush="#66FFFFFF"
-                                BorderThickness="1">
-                            <Border.Effect>
-                                <DropShadowEffect BlurRadius="6" ShadowDepth="1" Opacity="0.35" />
-                            </Border.Effect>
-                            <Path Data="M 11.5,4.5 L 14.5,7.5 L 7.5,14.5 L 4.5,14.5 L 4.5,11.5 Z"
-                                  Stroke="#FFFFFF"
-                                  StrokeThickness="1.3"
-                                  Fill="#FFFFFF"
+                                CornerRadius="6">
+                            <Path Data="M 8.5,1.5 L 11.5,4.5 L 4,12 L 1,12 L 1,9 Z"
+                                  Width="11"
+                                  Height="11"
+                                  Stretch="Uniform"
+                                  Stroke="{TemplateBinding Foreground}"
+                                  StrokeThickness="1.5"
+                                  StrokeLineJoin="Round"
+                                  Fill="Transparent"
                                   HorizontalAlignment="Center"
                                   VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="btnBorder" Property="Background" Value="#1D4ED8" />
+                                <Setter TargetName="btnBorder" Property="Background" Value="#2563EB" />
+                                <Setter Property="Foreground" Value="#FFFFFF" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -292,23 +293,32 @@
                                                HorizontalAlignment="Center"
                                                Margin="0,4,0,0" />
 
-                                    <!-- Botones flotantes en hover (Editar y Descolgar) -->
-                                    <StackPanel x:Name="ActionButtonsPanel"
-                                                Orientation="Horizontal"
-                                                HorizontalAlignment="Right"
-                                                VerticalAlignment="Top"
-                                                Margin="0,3,3,0"
-                                                Visibility="Collapsed">
-                                        <Button Style="{StaticResource EditCardButtonStyle}"
-                                                ToolTip="Editar captura"
-                                                Click="EditButton_Click"
-                                                Tag="{Binding}"
-                                                Margin="0,0,5,0" />
-                                        <Button Style="{StaticResource CloseCardButtonStyle}"
-                                                ToolTip="Descolgar de la cuerda"
-                                                Click="CloseButton_Click"
-                                                Tag="{Binding}" />
-                                    </StackPanel>
+                                    <!-- Capsula flotante elegante en hover (Editar y Descolgar) -->
+                                    <Border x:Name="ActionButtonsPanel"
+                                            Background="#E60F172A"
+                                            BorderBrush="#40FFFFFF"
+                                            BorderThickness="1"
+                                            CornerRadius="8"
+                                            Padding="2"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Top"
+                                            Margin="0,4,4,0"
+                                            Visibility="Collapsed">
+                                        <Border.Effect>
+                                            <DropShadowEffect BlurRadius="8" ShadowDepth="2" Opacity="0.4" />
+                                        </Border.Effect>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button Style="{StaticResource EditCardButtonStyle}"
+                                                    ToolTip="Editar captura"
+                                                    Click="EditButton_Click"
+                                                    Tag="{Binding}" />
+                                            <Rectangle Width="1" Height="13" Fill="#33FFFFFF" Margin="2,0" />
+                                            <Button Style="{StaticResource CloseCardButtonStyle}"
+                                                    ToolTip="Descolgar de la cuerda"
+                                                    Click="CloseButton_Click"
+                                                    Tag="{Binding}" />
+                                        </StackPanel>
+                                    </Border>
                                 </Grid>
                             </Border>
                         </Grid>

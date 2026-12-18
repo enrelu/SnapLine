@@ -14,6 +14,11 @@ namespace SnapLine
 {
     public partial class App : Application
     {
+        static App()
+        {
+            CaptureService.EnsureDpiAwareness();
+        }
+
         private Mutex _mutex;
         private SettingsService _settingsService;
         private StorageService _storageService;
@@ -121,7 +126,8 @@ namespace SnapLine
             _notifyIcon.Visible = true;
 
             ContextMenuStrip menu = new ContextMenuStrip();
-            menu.Items.Add("📷 Nueva captura (Impr Pant)", null, (s, e) => TriggerCapture());
+            menu.Items.Add("📷 Nueva captura (Impr Pant)", null, (s, e) => TriggerCapture(false));
+            menu.Items.Add("📜 Captura con scroll", null, (s, e) => TriggerCapture(true));
             menu.Items.Add("🧺 Ver tendedero de fotos", null, (s, e) => _clotheslineWindow.ShowAndSlideIn());
             menu.Items.Add("📁 Abrir carpeta de capturas", null, (s, e) => OpenCapturesFolder());
             menu.Items.Add(new ToolStripSeparator());
@@ -182,7 +188,7 @@ namespace SnapLine
             }));
         }
 
-        private void TriggerCapture()
+        private void TriggerCapture(bool startInScrollMode = false)
         {
             if (_isSnipping) return;
 
@@ -205,7 +211,7 @@ namespace SnapLine
                     {
                         _clotheslineWindow.ShowAndSlideIn();
                     }
-                });
+                }, startInScrollMode);
 
                 snipper.Closed += (s, e) =>
                 {

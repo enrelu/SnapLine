@@ -14,7 +14,13 @@
         MouseUp="Window_MouseUp">
     <Grid x:Name="RootGrid">
         <!-- Imagen estatica congelada de la pantalla -->
-        <Image x:Name="ScreenImage" Stretch="Fill" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        <Image x:Name="ScreenImage"
+               Stretch="Fill"
+               UseLayoutRounding="True"
+               SnapsToDevicePixels="True"
+               RenderOptions.BitmapScalingMode="HighQuality"
+               HorizontalAlignment="Left"
+               VerticalAlignment="Top" />
 
         <!-- Capa de oscurecimiento con hueco recortado para la seleccion -->
         <Path x:Name="DarkMaskPath" Fill="#80000000">
@@ -53,17 +59,49 @@
                        Text="0 × 0 px" />
         </Border>
 
-        <!-- Indicador de ayuda en la esquina superior -->
-        <Border Background="#BF0F172A"
-                CornerRadius="8"
-                Padding="14,7"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Top"
-                Margin="0,24,0,0">
-            <TextBlock Text="Arrastra para seleccionar área • Espacio/Tab para ver la cuerda • Esc para cancelar"
-                       Foreground="#F8FAFC"
-                       FontSize="13"
-                       FontWeight="Medium" />
-        </Border>
+        <!-- Indicador de ayuda posicionado en el monitor activo -->
+        <Grid x:Name="ActiveMonitorHintHost"
+              HorizontalAlignment="Left"
+              VerticalAlignment="Top">
+            <Border Background="#CC0F172A"
+                    BorderBrush="#334155"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Padding="14,6"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Top">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="Arrastra para capturar • Tab para ver cuerda • Esc cancelar"
+                               Foreground="#E2E8F0"
+                               FontSize="12.5"
+                               FontWeight="Medium"
+                               VerticalAlignment="Center" />
+
+                    <Rectangle Width="1" Height="16" Fill="#334155" Margin="12,0" />
+
+                    <Button x:Name="ScrollModeToggleButton"
+                            Click="ScrollModeToggleButton_Click"
+                            Cursor="Hand"
+                            ToolTip="Activar captura con scroll (tecla S)">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="pill"
+                                        Background="#1E293B"
+                                        BorderBrush="#475569"
+                                        BorderThickness="1"
+                                        CornerRadius="6"
+                                        Padding="9,3">
+                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse x:Name="ScrollModeDot" Width="7" Height="7" Fill="#64748B" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock x:Name="ScrollModeText" Text="Modo scroll (S)" Foreground="#CBD5E1" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Border>
+        </Grid>
     </Grid>
 </Window>
